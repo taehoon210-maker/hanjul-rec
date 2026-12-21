@@ -370,6 +370,7 @@
   #list .cov .tk { color:#5eead4; }
   #list .warn .tk { color:#fb923c; font-weight:900; }
   #list .cov { opacity:.85; }
+  #playNote { font-size:14px; color:#94a3b8; margin:-4px 0 10px; } #playNote:empty { display:none; }
   #playTakes { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
   #playTakes button { padding:9px 14px; font-size:15px; font-weight:700; border-radius:10px; background:#1f2937; border-color:#475569; color:#e5e7eb; }
   #playTakes button.on { background:#0c4a6e; border-color:#38bdf8; color:#fff; box-shadow:0 0 0 2px #38bdf8 inset; }
@@ -594,6 +595,7 @@
   <h2>🔊 다시 듣기 <span id="playTitle" style="font-size:14px;color:#9ab;font-weight:normal"></span></h2>
   <div id="playText" style="color:#cbd5e1;margin-bottom:10px"></div>
   <div id="playTakes"></div>
+  <div id="playNote"></div>
   <video id="playVid" controls playsinline></video>
   <div class="btns"><button id="playUse">✔ 이걸로 쓰기</button><button id="playAgain">↺ 처음부터</button><button id="playRedo" class="primary">마음에 안 들면 다시 녹화 (R)</button><button id="playClose">닫기 (Esc)</button></div>
 </div></div>
@@ -624,7 +626,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.0';
+const VERSION = '0.13.1';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1807,7 +1809,8 @@ function endCurrent(save) {
   const stop = () => { c.main.rec.stop(); if (c.raw) c.raw.rec.stop(); };
   if (!save) { c.discard = true; stop(); return; }
   c.prevTake = S.takes[c.line.id];
-  c.take = Math.max(S.takes[c.line.id] || 0, S.hi[c.line.id] || 0) + 1; S.takes[c.line.id] = S.hi[c.line.id] = c.take;   // 번호는 바로 잡아 둠(저장이 겹쳐도 안 꼬이게), _버림에 있는 번호와도 안 겹치게
+  c.take = Math.max(S.takes[c.line.id] || 0, S.hi[c.line.id] || 0) + 1; S.takes[c.line.id] = S.hi[c.line.id] = c.take;
+  (S.cnt[c.line.id] = S.cnt[c.line.id] || []).push(c.take);   // 번호는 바로 잡아 둠(저장이 겹쳐도 안 꼬이게), _버림에 있는 번호와도 안 겹치게
   const pressAt = performance.now();
   setTimeout(() => {   // 말끝이 잘리지 않게 0.3초 더 받고 닫음
     if (S.lastVoice > pressAt + 200) {   // 누른 뒤에도 0.2초 넘게 말이 이어짐 → 문장 중간에 넘어갔을 수 있음
@@ -1839,10 +1842,11 @@ async function saveTake(c) {
     S.recent[c.line.id + '_t' + c.take] = new Blob(c.main.chunks, { type });
     const ks = Object.keys(S.recent); if (ks.length > 8) delete S.recent[ks[0]];
     if (c.warn) toast(`⚠ ${c.line.id} 저장했지만 말하는 중에 넘어간 것 같아요 — 실수면 ← 를 눌러 그 줄을 다시 읽으세요`, true);
-    else toast(`${c.line.id} 저장 (${c.take}번째, ${c.sec.toFixed(1)}초)`);
+    else toast(`${c.line.id} 저장 (${ordOf(c.line.id, c.take)}번째, ${c.sec.toFixed(1)}초)`);
     if (Object.keys(S.cover).length) { await buildCover(); }   // 다른 묶음 녹화와 겹치는 표시 다시 계산
   } catch (e) {
     if (S.takes[c.line.id] === c.take) S.takes[c.line.id] = c.prevTake || undefined;
+    if (S.cnt[c.line.id]) S.cnt[c.line.id] = S.cnt[c.line.id].filter(x => x !== c.take);
     toast(`${c.line.id} 저장 실패: ${e.message} — 이 줄을 다시 읽어 주세요`, true);
   }
   renderList(); info();
@@ -1857,7 +1861,7 @@ const TAKE_RE = id => new RegExp('^' + safe(id).replace(/[.*+?^${}()|[\]\\]/g, '
 // S.files: 녹화 폴더에 있는(쓰는) 테이크 '줄id_t번호' → 1
 // S.takes: 지금 묶는 방식의 줄과 문장 범위가 같은 테이크 중 가장 큰 번호
 // S.cover: 지금 방식으로는 녹화 안 했지만 다른 방식 녹화가 덮는 줄 → { all, part, takes: [{id, take}] }
-S.rng = {}; S.rngN = 0; S.files = {}; S.cover = {}; S.warn = {};   // S.warn: '줄id_t번호' → 'talking' (말하는 중에 넘어감)
+S.rng = {}; S.rngN = 0; S.files = {}; S.cover = {}; S.warn = {}; S.cnt = {};   // S.warn: '줄id_t번호' → 'talking' (말하는 중에 넘어감)
 async function loadRanges(recText) {
   S.rng = {}; S.rngN = 0; S.warn = {}; const parsed = {};
   for (const ln of (recText || '').split('\n')) {
@@ -1873,9 +1877,13 @@ async function loadRanges(recText) {
 }
 function sameRange(line, id, take) { const r = S.rng[id + '_t' + take]; return !r || (r.s0 === line.s0 && r.s1 === line.s1); }
 async function buildCover() {
-  S.files = {}; S.takes = {}; S.cover = {};
+  S.files = {}; S.takes = {}; S.cover = {}; S.cnt = {};
   try { for (const f of await FS.list('녹화/' + S.ep)) { const m = f.match(/^(.+?)_t(\d+)\.(mp4|webm)$/); if (m) S.files[m[1] + '_t' + m[2]] = 1; } } catch (e) {}
   const byId = {}; for (const l of S.lines) byId[l.id] = l;
+  // S.cnt: 줄 id → 이 줄과 같은 문장을 녹화한 번호들(버린 것 포함, 작은 것부터) — 목록 숫자·다시 듣기 'N번째'
+  const all = Object.keys(S.files); try { for (const f of await FS.list('녹화/' + S.ep + '/_버림')) { const m = f.match(/^(.+?)_t(\d+)\.(mp4|webm)$/); if (m) all.push(m[1] + '_t' + m[2]); } } catch (e) {}
+  for (const k of new Set(all)) { const m = k.match(/^(.+)_t(\d+)$/), L = byId[m[1]]; if (L && sameRange(L, m[1], +m[2])) (S.cnt[m[1]] = S.cnt[m[1]] || []).push(+m[2]); }
+  for (const id in S.cnt) S.cnt[id].sort((a, b) => a - b);
   const own = new Set(), others = [];
   for (const k of Object.keys(S.files)) {
     const m = k.match(/^(.+)_t(\d+)$/), id = m[1], take = +m[2], L = byId[id], r = S.rng[k];
@@ -1903,7 +1911,10 @@ async function buildCover() {
 }
 const isDone = l => !!(S.takes[l.id] || (S.cover[l.id] && S.cover[l.id].all));
 const warnOf = l => S.takes[l.id] && S.warn[l.id + '_t' + S.takes[l.id]];
-function markOf(l) { if (S.takes[l.id]) return (warnOf(l) ? '⚠' : '✔') + S.takes[l.id]; const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
+// 같은 문장을 몇 번 녹화했는지, 그중 몇 번째인지 (줄 번호에 붙는 녹화 번호는 묶는 방식을 바꾸면 건너뛰어서 따로 셈)
+const cntOf = id => Math.max(1, (S.cnt[id] || []).length);
+const ordOf = (id, take) => { const a = S.cnt[id] || [], i = a.indexOf(take); return i < 0 ? a.length + 1 : i + 1; };
+function markOf(l) { if (S.takes[l.id]) return (warnOf(l) ? '⚠' : '✔') + cntOf(l.id); const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
 function coverTip(l) {
   if (warnOf(l)) return '말하는 중에 넘어간 것 같아요 — 눌러서 다시 들어 보세요. 괜찮으면 그대로 두셔도 돼요';
   const c = !S.takes[l.id] && S.cover[l.id]; if (!c) return '';
@@ -1978,10 +1989,16 @@ async function pickPlay(take) {
   const line = S.lines[S.playLine], cur = S.takes[line.id], L = S.playList;
   const t = L.find(x => x.take === take) || L[0]; S.playTake = t.take;
   $('playTakes').innerHTML = L.length < 2 ? '' : L.map((x, k) =>
-    `<button data-t="${x.take}" class="${x.take === t.take ? 'on' : ''}">▶ ${k === 0 ? '새 것' : '전 것'} ✓${x.take}${x.take === cur ? ' <small>지금 쓰는 것</small>' : ''}</button>`).join('');
+    `<button data-t="${x.take}" class="${x.take === t.take ? 'on' : ''}">▶ ${ordOf(line.id, x.take)}번째${k === 0 ? ' (새 것)' : ''}${x.take === cur ? ' <small>지금 쓰는 것</small>' : ''}</button>`).join('');
   $('playTakes').querySelectorAll('button').forEach(b => b.onclick = () => pickPlay(+b.dataset.t));
   $('playUse').style.display = t.take !== cur ? '' : 'none';
-  $('playTitle').textContent = `${line.id} · ✓${t.take}` + (t.take === cur ? ' (영상에 쓰는 것)' : ' (안 쓰는 것)');
+  $('playTitle').textContent = `${line.id} · ${ordOf(line.id, t.take)}번째 녹화` + (t.take === cur ? ' (영상에 쓰는 것)' : ' (안 쓰는 것)');
+  // 같은 번호인데 다른 묶음(두 문장씩 등)으로 읽은 녹화는 문장이 달라 여기서 못 고름 → 그렇다고 알려 줌
+  const odd = Object.keys(S.rng).filter(k => k.startsWith(line.id + '_t') && !sameRange(line, line.id, +k.slice(line.id.length + 2)));
+  const gs = [...new Set(odd.map(k => GROUP_NAMES[S.rng[k].group] || S.rng[k].group))].join('·');
+  $('playNote').textContent = L.length < 2
+    ? (odd.length ? `이 문장은 한 번만 녹화했어요. 같은 ${line.id} 번호로 '${gs}' 때 읽은 녹화도 있지만 문장이 달라서 여기서는 고를 수 없어요.` : '이 문장은 한 번만 녹화했어요. 다시 녹화하면 둘을 비교해서 고를 수 있어요.')
+    : '';
   const v = $('playVid'); if (v._url) URL.revokeObjectURL(v._url);
   try { v._url = URL.createObjectURL(await takeBlob(line.id, t)); } catch (e) { return toast('파일을 못 읽었어요: ' + e.message, true); }
   v.src = v._url; v.currentTime = 0; v.play().catch(() => {});
