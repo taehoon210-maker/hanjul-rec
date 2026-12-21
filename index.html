@@ -370,6 +370,7 @@
   #list .cov .tk { color:#5eead4; }
   #list .warn .tk { color:#fb923c; font-weight:900; }
   #list .cov { opacity:.85; }
+  #clash { z-index:400; } #clashMsg .warn { color:#fca5a5; font-weight:700; } #clashOver.danger { border-color:#ef4444; color:#fca5a5; }
   #playNote { font-size:14px; color:#94a3b8; margin:-4px 0 10px; } #playNote:empty { display:none; }
   #playTakes { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
   #playTakes button { padding:9px 14px; font-size:15px; font-weight:700; border-radius:10px; background:#1f2937; border-color:#475569; color:#e5e7eb; }
@@ -583,6 +584,12 @@
   · 카메라가 안 나오면: 이 앱을 연 탭이 하나만 있는지, OBS·줌 같은 프로그램이 카메라를 쓰고 있지 않은지 확인하세요.</p>
 </div></div>
 
+<div class="modal" id="clash"><div class="box" style="max-width:560px">
+  <h2>같은 이름의 대본이 있어요</h2>
+  <p id="clashMsg" style="font-size:16px;line-height:1.6"></p>
+  <div class="btns" style="padding:4px 0 10px"><label style="flex:1">새 이름 <input id="clashName" style="width:100%;font-size:16px"></label></div>
+  <div class="btns" style="padding:0"><button class="primary" id="clashNew">새 이름으로 저장</button><button id="clashOver">덮어쓰기</button><button id="clashNo">취소</button></div>
+</div></div>
 <div class="modal" id="paste"><div class="box">
   <h2>대본 붙여넣기</h2>
   <div class="btns" style="padding:0 0 8px"><label>대본 이름 <input id="pasteName" placeholder="예: 01화_효도계약"></label></div>
@@ -626,7 +633,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.1';
+const VERSION = '0.13.2';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -2359,15 +2366,41 @@ async function importFile(f) {
   if (needRoot()) return;
   let text; try { text = await fileToScript(f); } catch (err) { return toast('못 읽었어요: ' + err.message, true); }
   if (!text.trim()) return toast('파일에 글이 없어요', true);
-  const name = safe(f.name.replace(/\.[^.]+$/, '')), path = '대본/' + name + (/\.md$/i.test(f.name) ? '.md' : '.txt');
+  const ext = /\.md$/i.test(f.name) ? '.md' : '.txt';
   try {
-    if ((await FS.text(path)) != null && !confirm(`'${name}' 대본이 이미 있어요. 덮어쓸까요?`)) return;
-    await FS.write(path, text); await loadList(name); toast(name + ' 가져옴');
+    const name = await askName(safe(f.name.replace(/\.[^.]+$/, ''))); if (!name) return;
+    await dropOther(name, ext); await FS.write('대본/' + name + ext, text); await loadList(name); toast(name + ' 가져옴');
   } catch (err) {
     if (err.name === 'NotAllowedError' || err.name === 'SecurityError') { toast('작업 폴더에 쓸 허락이 없어요. 작업 폴더를 다시 골라 주세요', true); openModal('welcome'); }
     else toast('대본을 저장하지 못했어요 (' + err.name + '): ' + err.message, true);
   }
 }
+// ---- 대본 이름이 겹칠 때: 새 이름으로 / 덮어쓰기 / 취소 ----
+// 이름이 같으면 녹화 폴더(녹화/이름)도 같아서, 덮어쓰면 예전 녹화와 섞임 → 기본은 새 이름
+async function scriptExists(n) { for (const e of ['.txt', '.md']) if ((await FS.text('대본/' + n + e).catch(() => null)) != null) return true; return false; }
+async function recCount(n) { try { return (await FS.list('녹화/' + n)).filter(f => /_t\d+\.(mp4|webm)$/.test(f)).length; } catch (e) { return 0; } }
+async function freeName(n) { const base = n.replace(/_(\d+)$/, ''); for (let k = 2; k < 1000; k++) { const c = base + '_' + k; if (!(await scriptExists(c)) && !(await recCount(c))) return c; } return base + '_' + Date.now(); }
+async function askName(name) {
+  if (!(await scriptExists(name))) return name;
+  const recs = await recCount(name);
+  $('clashMsg').innerHTML = `<b>'${esc(name)}'</b> 대본이 이미 있어요.` + (recs ? `<br><span class="warn">이 대본으로 녹화한 영상이 ${recs}개 있어요. 덮어쓰면 새 대본과 예전 녹화가 섞여요.</span>` : '');
+  $('clashName').value = await freeName(name); $('clashOver').classList.toggle('danger', !!recs);
+  openModal('clash'); setTimeout(() => { $('clashName').focus(); $('clashName').select(); }, 50);
+  return new Promise(res => {
+    const done = v => { closeModal('clash'); $('clashNew').onclick = $('clashOver').onclick = $('clashNo').onclick = $('clashName').onkeydown = null; res(v); };
+    const fresh = async () => {
+      const n = safe($('clashName').value.trim()); if (!$('clashName').value.trim()) return toast('새 이름을 적어 주세요', true);
+      if (await scriptExists(n)) return toast(`'${n}' 도 이미 있어요. 다른 이름을 적어 주세요`, true);
+      done(n);
+    };
+    $('clashNew').onclick = fresh;
+    $('clashName').onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fresh(); if (e.key === 'Escape') done(null); };
+    $('clashOver').onclick = () => { if (recs && !confirm(`정말 덮어쓸까요? 예전 녹화 ${recs}개는 그대로 남아서 새 대본 줄과 섞여요.`)) return; done(name); };
+    $('clashNo').onclick = () => done(null);
+  });
+}
+// 같은 이름의 .txt·.md 가 둘 다 있으면 목록에 하나만 보여서, 덮어쓸 때 다른 확장자 파일은 지움
+async function dropOther(n, ext) { const o = ext === '.md' ? '.txt' : '.md'; try { if ((await FS.text('대본/' + n + o).catch(() => null)) != null) { const d = await FS.dir(['대본']); await d.removeEntry(n + o); } } catch (e) {} }
 function openPaste(text) {
   if (needRoot()) return;
   if (text && SRT_RE.test(text)) text = srtToScript(text);   // 자막은 번호·시각을 바로 뺌
@@ -2409,8 +2442,8 @@ $('pasteSave').onclick = async () => {
   if (SRT_RE.test(text)) text = srtToScript(text);
   if (!$('pasteName').value.trim()) return toast('대본 이름을 적어 주세요', true);
   if (!text.trim()) return toast('대본 내용이 비어 있어요', true);
-  if ((await FS.text('대본/' + name + '.txt')) != null && !confirm(`'${name}' 대본이 이미 있어요. 덮어쓸까요?`)) return;
-  await FS.write('대본/' + name + '.txt', text); closeModal('paste'); await loadList(name); toast(name + ' 저장');
+  const nm = await askName(name); if (!nm) return;
+  await dropOther(nm, '.txt'); await FS.write('대본/' + nm + '.txt', text); closeModal('paste'); await loadList(nm); toast(nm + ' 저장');
 };
 
 function checkSupport() {
