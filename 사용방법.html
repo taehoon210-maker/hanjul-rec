@@ -42,7 +42,8 @@ ul.legend{list-style:none;padding:0} ul.legend li{margin:9px 0;padding-left:36px
 <a href="#play">7. 다시 듣고 골라 쓰기</a>
 <a href="#make">8. 영상 내보내기</a>
 <a href="#voice">9. 캠 없이 목소리만</a>
-<a href="#set">10. 설정 — 장면·마이크·프롬프터</a>
+<a href="#set">10. 설정 — 장면·마이크·프롬프터·녹화 용량</a>
+<a href="#size">　└ 화질과 녹화 용량 (파일 크기 줄이기)</a>
 <a href="#folder">11. 작업 폴더 안에 생기는 것</a>
 <a href="#trouble">12. 잘 안 될 때</a>
 </div>
@@ -208,7 +209,7 @@ ul.legend{list-style:none;padding:0} ul.legend li{margin:9px 0;padding-left:36px
 <figure><a href="사용방법_그림/17_voice.jpg" target="_blank"><img src="사용방법_그림/17_voice.jpg" alt="목소리만 녹음"></a><figcaption>목소리만 녹음 — 화면에는 장면 배경만 담겨요</figcaption></figure>
 <p>녹화·다시 듣기·영상 내보내기는 똑같이 돼요. 배경을 안 깔았으면 검은 화면이에요.</p>
 
-<h2 id="set">10. 설정 — 장면·마이크·프롬프터</h2>
+<h2 id="set">10. 설정 — 장면·마이크·프롬프터·녹화 용량</h2>
 <p>오른쪽 위 <b>⚙ 설정</b>을 누르면 오른쪽에 설정 창이 열려요. 바꾸면 바로 저장되고, 칸마다 <b>↺ 초기화</b>가 있어요.</p>
 <h3>장면 (카메라·크로마키·배경)</h3>
 <figure><a href="사용방법_그림/13_settings.jpg" target="_blank"><img src="사용방법_그림/13_settings.jpg" alt="설정 창 장면"></a><figcaption>설정 창 — 크로마키 칸을 연 모습</figcaption></figure>
@@ -244,7 +245,30 @@ ul.legend{list-style:none;padding:0} ul.legend li{margin:9px 0;padding-left:36px
 <li><span class="n">3</span><b>굵기</b> — 그 아래 앞뒤 줄 밝기, 줄 간격, 자동 빗금, 좌우 반전(반사 유리 프롬프터용).</li>
 <li><span class="n">4</span><b>↺ 프롬프터 설정 초기화</b></li>
 </ul>
-<p><b>장치·녹화</b> 칸에서는 카메라·마이크 고르기, 화질(1080p / 720p — 화면이 끊기면 720p), <b>용량</b>(고화질·보통·용량 아끼기·최소 — OBS의 비디오 비트레이트처럼, 낮추면 파일이 작아지고 화질이 떨어져요. 1분·1시간에 몇 MB인지 바로 아래에 나와요), 합성 전 원본도 같이 저장하기를 정해요.</p>
+<h3 id="size">💾 장치·녹화 — 화질과 녹화 용량</h3>
+<figure><a href="사용방법_그림/20_size.jpg" target="_blank"><img src="사용방법_그림/20_size.jpg" alt="녹화 용량 설정"></a><figcaption>용량을 「보통」으로 고른 모습 — 1분에 약 39MB</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>⚙ 설정</b>을 눌러요.</li>
+<li><span class="n">2</span><b>「장치·녹화 (모든 장면 공통)」</b>을 눌러 펼쳐요. 처음엔 접혀 있어요.</li>
+<li><span class="n">3</span><b>용량</b> — 화질 바로 아래 줄. OBS의 「비디오 비트레이트」와 같은 거예요. 낮추면 파일이 작아지고 화질이 떨어져요.</li>
+<li><span class="n">4</span>고르면 바로 아래에 <b>1분에 몇 MB, 1시간에 몇 GB</b>인지 나와요. 고른 값은 저절로 저장돼요.</li>
+<li><span class="n">5</span><b>↺ 장치·녹화 설정 초기화</b> — 누르면 용량도 「고화질」로 돌아가요.</li>
+</ul>
+<table>
+<tr><th>용량</th><th>1080p</th><th>720p</th><th>1080p 1시간에</th><th>이럴 때</th></tr>
+<tr><td><b>고화질</b> (기본)</td><td>10Mbps</td><td>6Mbps</td><td>약 4.6GB</td><td>저장 공간이 넉넉할 때</td></tr>
+<tr><td><b>보통</b></td><td>5Mbps</td><td>3Mbps</td><td>약 2.3GB</td><td>유튜브용으로 무난해요 (추천)</td></tr>
+<tr><td><b>용량 아끼기</b></td><td>2.5Mbps</td><td>1.5Mbps</td><td>약 1.2GB</td><td>저장 공간이 빠듯할 때</td></tr>
+<tr><td><b>최소</b></td><td>1Mbps</td><td>0.7Mbps</td><td>약 0.5GB</td><td>OBS 1000Kbps쯤. 목소리가 중요하고 화면은 덜 중요할 때</td></tr>
+</table>
+<ul>
+<li><b>소리는 낮추지 않아요.</b> 어느 걸 골라도 목소리 음질은 같아요.</li>
+<li><b>영상 내보내기</b>도 고른 용량을 넘지 않게 만들어요.</li>
+<li>바꾼 뒤 <b>새로 녹화하는 줄부터</b> 적용돼요. 이미 녹화한 파일은 그대로고, 섞여 있어도 내보내기는 잘 돼요.</li>
+<li>「합성 전 원본도 같이 저장」을 켜면 파일이 하나 더 생겨서 용량이 <b>두 배</b>가 돼요.</li>
+</ul>
+<div class="card tip">말하는 장면은 움직임이 적어서 「보통」이나 「용량 아끼기」로 해도 차이가 크게 안 나요. 처음엔 1분씩 두 가지로 녹화해서 비교해 보세요.</div>
+<p>같은 칸에서 카메라·마이크 고르기, <b>화질</b>(1080p / 720p — 화면이 끊기면 720p), 안내선, 합성 전 원본도 같이 저장하기도 정해요.</p>
 
 <h2 id="folder">11. 작업 폴더 안에 생기는 것</h2>
 <table>
@@ -269,6 +293,7 @@ ul.legend{list-style:none;padding:0} ul.legend li{margin:9px 0;padding-left:36px
 <li><b>녹화 중에는 창을 최소화하지 마세요.</b> 크롬이 녹화를 멈출 수 있어요.</li>
 <li><b>소리 막대가 빨강</b>이면 마이크 음량을 낮추세요.</li>
 <li><b>화면이 끊기면</b> 설정 → 장치·녹화 → 화질을 720p로.</li>
+<li><b>녹화 파일이 너무 크거나 저장 공간이 모자라면</b> 설정 → 장치·녹화 → <b>용량</b>을 「보통」이나 「용량 아끼기」로. <a href="#size">자세히</a></li>
 <li><b>검은 「켜기」 창을 누르지 마세요.</b> 작게 내려 두기만 하세요. 그 창을 닫으면 프로그램이 꺼져요.</li>
 <li>설치·켜기 문제는 <b>설치방법</b>의 「잘 안 될 때」를 봐 주세요.</li>
 </ul>
