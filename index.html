@@ -341,6 +341,12 @@
   /* ---- 내 파일 ---- */
   #btnFiles { display:none; font-weight:700; }
   body.opfs #btnFiles { display:inline-flex; }
+  #mkDone { display:none; margin:8px 0; padding:10px 12px; border-radius:8px; background:#052e1c; border:1px solid #16a34a; color:#d1fae5; font-size:15px; }
+  #mkDone.on { display:block; }
+  #mkDone button { margin-left:8px; }
+  #mkVid { display:none; width:100%; max-height:46vh; margin-top:10px; background:#000; border-radius:6px; }
+  #mkVid.on { display:block; }
+  body.opfs .mkDestRow { display:none; }
   .fSec { margin:14px 0 6px; font-weight:800; font-size:16px; color:#fbbf24; }
   .fRow { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #2a303b; border-radius:10px; margin:6px 0; background:#161a21; flex-wrap:wrap; }
   .fRow .fn { flex:1 1 180px; min-width:0; word-break:break-all; } .fRow .fn small { display:block; color:#94a3b8; }
@@ -574,7 +580,7 @@
   <tr><td style="padding:3px 10px"><span class="mood">느낌 ○○ · 거리 N</span></td><td>토막을 읽을 느낌(표정부터 바꾸기)과 거리(1 귀에 대고 ~ 10 문밖까지)</td></tr>
   </table>
   <p><b>낭독 표시</b> — 설정의 「프롬프터」 칸에 기호 목록이 있어요. 줄 안의 (인물, 말투)·〔발음〕은 회색 메모로 보이고 자막에서는 빠져요.</p>
-  <p><b>영상 내보내기</b> — 줄마다 마지막 테이크를 골라, 앞뒤 빈 시간과 키 소리를 자르고, 줄 사이 쉼을 고르게 맞추고, 화면 이음매를 부드럽게 해서 영상 하나(<code>완성/대본이름.mp4</code>)와 자막(<code>.srt</code>)으로 만들어요. 녹화한 원본은 건드리지 않아요.</p>
+  <p><b>영상 내보내기</b> — 줄마다 마지막 테이크를 골라, 앞뒤 빈 시간과 키 소리를 자르고, 줄 사이 쉼을 고르게 맞추고, 화면 이음매를 부드럽게 해서 영상 하나(<code>완성/대본이름.mp4</code>)와 자막(<code>.srt</code>)으로 만들어요. 녹화한 원본은 건드리지 않아요. 내보내기 창의 「저장할 곳」에서 다른 폴더를 고를 수 있고, 다 만들면 「▶ 바로 보기」로 그 자리에서 틀어 볼 수 있어요.</p>
   <p><b>작업 폴더 안</b><br>
   <code>대본/</code> 읽을 txt · <code>배경/</code> 배경 그림·영상 · <code>녹화/대본이름/0012_t1.mp4</code> 줄마다 녹화(다시 읽으면 t2, t3…, 편집 때는 가장 큰 번호를 씀) · <code>녹화기록.jsonl</code> · <code>장면.json</code></p>
   <p><b>설정</b><br>
@@ -622,12 +628,14 @@
     <span>줄 이음매</span><select id="mkJoin"><option value="fade">부드럽게 겹치기 (0.2초)</option><option value="zoom">줄마다 살짝 당겼다 놓기</option><option value="cut">그냥 붙이기</option></select><span></span>
     <span>소리 크기</span><label><input type="checkbox" id="mkLoud"> 유튜브 기준(-14 LUFS)에 맞추고 튀는 소리 잡기</label><span></span>
     <span>자막 파일</span><label><input type="checkbox" id="mkSrt"> 대본 글로 자막(.srt)도 만들기 (낭독 표시는 빠짐)</label><span></span>
+    <span class="mkDestRow">저장할 곳</span><span class="mkDestRow"><b id="mkDestName" style="color:#fbbf24"></b> <button id="mkDestPick">📁 다른 폴더 고르기</button> <button id="mkDestReset">↺ 기본으로 (완성)</button></span><span class="mkDestRow"></span>
   </div>
   <div style="margin:14px 0 6px;height:10px;background:#222;border-radius:5px;overflow:hidden"><div id="mkBar" style="height:100%;width:0;background:var(--acc)"></div></div>
   <div id="mkStat" style="font-size:14px;min-height:1.4em"></div>
+  <div id="mkDone"><span id="mkDoneTxt"></span> <button class="primary" id="mkView">▶ 바로 보기</button><video id="mkVid" controls playsinline></video></div>
   <pre id="mkLog" style="max-height:160px;overflow:auto;font-size:12px;color:#aaa;margin:6px 0"></pre>
   <div class="btns" style="padding:8px 0 0"><button class="primary big" id="mkGo">만들기</button><button id="mkStop" disabled>취소</button><button onclick="if(!MK.busy)closeModal('make')">닫기</button></div>
-  <p style="color:#888;font-size:13px">결과는 작업 폴더의 <code>완성/</code> 에 저장돼요(같은 이름이 있으면 바꿔 씀). 만드는 동안 이 탭을 닫거나 최소화하지 마세요.</p>
+  <p style="color:#888;font-size:13px">결과는 기본으로 작업 폴더의 <code>완성/</code> 에 저장돼요. 「저장할 곳」에서 다른 폴더를 고르면 다음부터 그 폴더에 저장돼요(같은 이름이 있으면 바꿔 씀). 만드는 동안 이 탭을 닫거나 최소화하지 마세요.</p>
 </div></div>
 
 <div id="toast"></div>
@@ -636,12 +644,12 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.5';
+const VERSION = '0.13.6';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
 const safe = n => (n || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().replace(/^\.+|\.+$/g, '').slice(0, 120) || 'untitled';
-const openModal = id => $(id).classList.add('open'), closeModal = id => $(id).classList.remove('open');
+const openModal = id => $(id).classList.add('open'), closeModal = id => { $(id).classList.remove('open'); if (id === 'make' && $('mkVid')) $('mkVid').pause(); };
 
 const DEFAULT_SCENE = {
   cam: { scale: 1, x: 0.5, y: 0.5, cropT: 0, cropB: 0, cropL: 0, cropR: 0, flip: false },
@@ -2238,12 +2246,12 @@ $('resetDev').onclick = () => { resetDevSettings(); toast('장치·녹화 설정
 $('resetAll').onclick = () => {
   if (S.state === 'rec') return toast('녹화 중에는 못 해요', true);
   if (!confirm('화면·프롬프터·마이크 설정을 모두 처음 상태로 돌릴까요?\n(녹화 파일·대본·장면은 그대로 남아요)')) return;
-  resetPrompterSettings(); resetDevSettings(); resetMicSettings(); toast('모든 설정을 처음 상태로 돌렸어요');
+  resetPrompterSettings(); resetDevSettings(); resetMicSettings(); MK.out = null; idb.set('outDir', null); toast('모든 설정을 처음 상태로 돌렸어요');
 };
 $('btnPanel').onclick = () => { if (S.state === 'rec') return; const o = $('panel').classList.toggle('open'); $('btnPanel').classList.toggle('on', o); };
 $('btnHelp').onclick = () => openModal('help');
 $('btnMake').onclick = openMake;
-$('mkGo').onclick = makeVideo;
+$('mkGo').onclick = makeVideo; $('mkDestPick').onclick = mkPickDest; $('mkDestReset').onclick = mkResetDest; $('mkView').onclick = mkViewLast;
 $('mkStop').onclick = () => { MK.cancel = true; };
 ['mkGap', 'mkSecGap', 'mkPauseMax'].forEach(id => $(id).oninput = () => $(id + 'v').textContent = (+$(id).value).toFixed(2) + '초');
 $('camRetry').onclick = async () => { await listDevices(); await openCam(); if (!S.mic) await openMic(); };

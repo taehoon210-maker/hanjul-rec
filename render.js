@@ -282,7 +282,37 @@ class Mp4Writer {
 }
 
 // ======================= 만들기 =======================
-const MK = { busy: false, cancel: false };
+const MK = { busy: false, cancel: false, out: null, last: null };
+// ---- 저장할 곳: 기본은 작업 폴더의 완성/, 다른 폴더를 고르면 기억해 두고 거기에 씀 ----
+function mkShowDest() { $('mkDestName').textContent = MK.out ? '📁 ' + MK.out.name + ' (내가 고른 폴더)' : '📁 ' + ((FS.root && FS.root.name) || '작업 폴더') + ' › 완성 (기본)'; $('mkDestReset').style.display = MK.out ? '' : 'none'; }
+async function mkPickDest() {
+  if (MK.busy) return;
+  if (!window.showDirectoryPicker) return toast('이 브라우저는 폴더를 고를 수 없어요', true);
+  try {
+    const h = await window.showDirectoryPicker({ id: 'hanjul-out', mode: 'readwrite', startIn: 'videos' });
+    MK.out = h; idb.set('outDir', h); mkShowDest(); toast('다음부터 「' + h.name + '」 폴더에 저장해요');
+  } catch (e) { if (e.name !== 'AbortError') toast('폴더를 고를 수 없어요 (' + e.name + '): ' + e.message, true); }
+}
+function mkResetDest() { if (MK.busy) return; MK.out = null; idb.set('outDir', null); mkShowDest(); toast('작업 폴더의 완성 폴더에 저장해요'); }
+function mkVidClear() { const v = $('mkVid'); if (!v) return; v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); v.classList.remove('on'); $('mkView').textContent = '▶ 바로 보기'; }
+async function mkViewLast() {
+  if (!MK.last) return;
+  const v = $('mkVid');
+  if (v.classList.contains('on')) { v.pause(); v.classList.remove('on'); $('mkView').textContent = '▶ 바로 보기'; return; }
+  try { const f = await (await MK.last.dir.getFileHandle(MK.last.name)).getFile(); mkVidClear(); v.src = URL.createObjectURL(f); v.classList.add('on'); $('mkView').textContent = '■ 닫기'; v.play().catch(() => {}); }
+  catch (e) { toast('영상을 열 수 없어요: ' + e.message, true); }
+}
+// 고른 폴더를 쓸 수 있는지(허락·폴더가 아직 있는지) 확인. 안 되면 null → 완성/에 씀
+async function mkCheckDest() {
+  const h = MK.out; if (!h || OPFS) return null;
+  try {
+    let p = await h.queryPermission({ mode: 'readwrite' });
+    if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' });
+    if (p !== 'granted') throw new Error('폴더 쓰기를 허락하지 않았어요');
+    for await (const k of h.keys()) break;   // 폴더가 지워졌으면 여기서 오류
+    return h;
+  } catch (e) { toast('고른 폴더 「' + h.name + '」에 저장할 수 없어서 작업 폴더의 완성/에 저장해요 (' + e.message + ')', true); return null; }
+}
 const MK_DEF = { gap: 0.4, secGap: 0.9, trimPause: true, pauseMax: 1.2, pauseKeep: 0.7, declick: true, join: 'fade', fade: 0.2, loud: true, target: -14, srt: true };
 function mkOpts() { try { return Object.assign({}, MK_DEF, JSON.parse(LS('make') || '{}')); } catch (e) { return Object.assign({}, MK_DEF); } }
 function mkLog(msg) { const l = $('mkLog'); l.textContent += msg + '\n'; l.scrollTop = l.scrollHeight; }
@@ -325,6 +355,8 @@ async function makeVideo() {
   const warned = lines.filter(L => L.take && S.warn[L.id + '_t' + L.take]).map(L => L.id);
   if (warned.length && !confirm(`⚠ 말하는 중에 넘어간 것 같은 줄이 ${warned.length}개 있어요: ${warned.slice(0, 8).join(', ')}${warned.length > 8 ? ' …' : ''}\n목록의 ⚠ 를 눌러 들어 볼 수 있어요. 그대로 만들까요?`)) return;
   if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoDecoder) return toast('이 브라우저는 영상 내보내기를 못 해요. 크롬이나 엣지 최신판으로 열어 주세요', true);
+  const outH = await mkCheckDest();   // 버튼 누른 직후에 물어야 크롬이 허락 창을 띄워 줌
+  mkVidClear(); $('mkDone').classList.remove('on'); MK.last = null;
   MK.busy = true; MK.cancel = false; $('mkGo').disabled = true; $('mkStop').disabled = false; $('mkLog').textContent = ''; mkProg(0, '준비 중');
   const ep = S.ep, dir = '녹화/' + ep + '/';
   const clips = [];
@@ -409,7 +441,9 @@ async function makeVideo() {
     if (!vcfg) throw new Error('이 컴퓨터에서 H.264 영상 인코딩을 쓸 수 없어요');
     if (!acfg) throw new Error('이 컴퓨터에서 소리 인코딩을 쓸 수 없어요');
     const outName = safe(ep) + '.mp4';
-    w = await FS.writable(['완성'], outName);   // 아이폰은 메모리에 모았다가 닫을 때 씀
+    const outDir = outH || await FS.dir(['완성']), outLabel = outH ? outH.name + '/' : '완성/';
+    w = outH ? await (await outH.getFileHandle(outName, { create: true })).createWritable({ keepExistingData: false })
+             : await FS.writable(['완성'], outName);   // 아이폰은 메모리에 모았다가 닫을 때 씀
     const mux = new Mp4Writer(w); mux.begin();
     const VTS = 90000, FD = 3000;
     // 소리
@@ -484,13 +518,17 @@ async function makeVideo() {
           out.push(`${++n}\n${fmtT(Math.max(0, a0))} --> ${fmtT(a1)}\n${wrapSub(x)}\n`);
         }
       }
-      await FS.write('완성/' + safe(ep) + '.srt', out.join('\n'));
+      if (outH) { const sw = await (await outH.getFileHandle(safe(ep) + '.srt', { create: true })).createWritable(); await sw.write(out.join('\n')); await sw.close(); }
+      else await FS.write('완성/' + safe(ep) + '.srt', out.join('\n'));
     }
     await FS.write('완성/' + safe(ep) + '_편집기록.json', JSON.stringify({ 만든때: new Date().toLocaleString('sv-SE'), 설정: o, 길이초: +total.toFixed(2), 빠진줄: miss,
       줄: clips.map(c => ({ id: c.L.id, 테이크: c.take, 파일: c.name, 쓴구간: c.pieces.map(p => p.map(x => +x.toFixed(2))), 지운잡음: c.an.clicks.map(p => p.map(x => +x.toFixed(2))) })) }, null, 1));
-    mkProg(1, `다 됐어요 → 완성/${outName}  (${Math.floor(total / 60)}분 ${Math.round(total % 60)}초)`);
-    mkLog('완성: 작업 폴더의 완성/' + outName + (o.srt ? ' + 자막 .srt' : ''));
-    toast('영상 다 만들었어요: 완성/' + outName);
+    mkProg(1, `다 됐어요 → ${outLabel}${outName}  (${Math.floor(total / 60)}분 ${Math.round(total % 60)}초)`);
+    mkLog('완성: ' + (outH ? '고른 폴더 ' : '작업 폴더의 ') + outLabel + outName + (o.srt ? ' + 자막 .srt' : ''));
+    MK.last = { dir: outDir, name: outName };
+    $('mkDoneTxt').innerHTML = '✅ 저장된 곳: <b>' + (outH ? '📁 ' + outH.name : '📁 ' + (FS.root.name || '작업 폴더') + ' › 완성') + ' › ' + outName.replace(/</g, '&lt;') + '</b>';
+    $('mkDone').classList.add('on');
+    toast('영상 다 만들었어요: ' + outLabel + outName);
   } catch (e) {
     if (w) { try { await w.abort(); } catch (x) {} }
     mkProg(0, e.message === '취소' ? '취소했어요' : '실패: ' + e.message);
@@ -510,6 +548,7 @@ function openMake() {
   $('mkGap').value = o.gap; $('mkSecGap').value = o.secGap; $('mkTrim').checked = o.trimPause; $('mkPauseMax').value = o.pauseMax;
   $('mkClick').checked = o.declick; $('mkJoin').value = o.join; $('mkLoud').checked = o.loud; $('mkSrt').checked = o.srt;
   ['mkGap', 'mkSecGap', 'mkPauseMax'].forEach(id => $(id + 'v').textContent = (+$(id).value).toFixed(2) + '초');
-  if (!MK.busy) { mkProg(0, ''); $('mkLog').textContent = ''; }
-  openModal('make');
+  if (!MK.busy) { mkProg(0, ''); $('mkLog').textContent = ''; mkVidClear(); $('mkDone').classList.remove('on'); }
+  mkShowDest(); openModal('make');
+  if (!OPFS) idb.get('outDir').then(h => { if (!MK.busy) { MK.out = h || null; mkShowDest(); } });
 }
