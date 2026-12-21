@@ -326,14 +326,14 @@
   #cdCtl select { font-size:14px; font-weight:800; padding:3px 4px; border-radius:7px; background:#1f2937; color:#fde68a; border:1px solid #92400e; }
   #cdCtl label { display:flex; align-items:center; gap:3px; font-size:13px; color:#fef3c7; cursor:pointer; }
   #cdCtl.off { border-color:#64748b; color:#94a3b8; } #cdCtl.off label { opacity:.4; pointer-events:none; }
-  #cdBox { position:absolute; right:18px; bottom:14px; width:120px; height:120px; display:none; align-items:center; justify-content:center; z-index:6; pointer-events:none; }
+  #cdBox { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(160px,42%); aspect-ratio:1; display:none; align-items:center; justify-content:center; z-index:6; pointer-events:none; }
   #cdBox.on { display:flex; }
   #cdBox svg { position:absolute; inset:0; transform:rotate(-90deg); }
-  #cdBox circle { fill:rgba(15,23,42,.8); stroke:#334155; stroke-width:8; }
+  #cdBox circle { fill:rgba(15,23,42,.95); stroke:#334155; stroke-width:8; }
   #cdBox circle.ring { fill:none; stroke:#fbbf24; stroke-width:8; stroke-linecap:round; stroke-dasharray:327; stroke-dashoffset:0; }
   #cdBox.tick circle.ring { animation:cdRing 1s linear forwards; }
   @keyframes cdRing { to { stroke-dashoffset:327; } }
-  #cdNum { position:relative; font-size:64px; font-weight:900; color:#fde68a; font-variant-numeric:tabular-nums; }
+  #cdNum { position:relative; font-size:clamp(40px,6vw,84px); font-weight:900; color:#fde68a; font-variant-numeric:tabular-nums; }
   #camToggle:hover { background:#1e293b; } #camToggle.off { border-color:#38bdf8; background:rgba(12,74,110,.9); color:#e0f2fe; }
   #stage.rec #camToggle { display:none; }
   #camVoice { background:#0c4a6e; border-color:#0ea5e9; color:#e0f2fe; font-weight:700; }
@@ -422,6 +422,7 @@
       <div id="recdot">● REC <span id="rectime">0.0</span>초</div>
       <div id="camerr"><span id="camerrMsg"></span><button class="primary" id="camRetry">카메라 다시 켜기</button><button id="camVoice">🎙 캠 없이 목소리만 녹음하기</button></div>
       <div id="voiceTag">🎙 목소리만 녹음<small>화면엔 장면 배경만 담겨요</small></div>
+      <div id="cdBox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="ring" cx="60" cy="60" r="52"/></svg><span id="cdNum">2</span></div>
       <div id="stageTR">
         <div id="cdCtl" title="녹화 시작 전에 숨 고를 시간 (소리 없이 숫자만 나와요)">⏱ 카운트
           <select id="selCd"><option value="0">끔</option><option value="1">1초</option><option value="2">2초</option><option value="3">3초</option><option value="4">4초</option><option value="5">5초</option><option value="6">6초</option><option value="7">7초</option><option value="8">8초</option><option value="9">9초</option><option value="10">10초</option></select>
@@ -440,8 +441,7 @@
     </div>
   </section>
   <section id="prompter" style="--fs:54px">
-    <div id="cdBox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="ring" cx="60" cy="60" r="52"/></svg><span id="cdNum">2</span></div>
-  <div id="pTop"><label class="groupField" title="대본을 문장으로 나눠 몇 문장씩 한 번에 읽을지">한 번에 <select id="selGroup"><option value="line">대본 줄대로</option><option value="1">한 문장씩</option><option value="2">두 문장씩</option><option value="3">세 문장씩</option><option value="para">토막(문단)째</option></select></label><button id="btnSl" title="대본의 / // 빗금을 보이기·숨기기 (단축키 /)"></button><div id="posBar"><div class="pbNum"><b id="pbCur">–</b><span id="pbTot"></span></div><div class="pbMid"><div id="pbSec"></div><div class="pbTrack"><i id="pbFill"></i></div></div><div id="pbTag"></div></div>
+    <div id="pTop"><label class="groupField" title="대본을 문장으로 나눠 몇 문장씩 한 번에 읽을지">한 번에 <select id="selGroup"><option value="line">대본 줄대로</option><option value="1">한 문장씩</option><option value="2">두 문장씩</option><option value="3">세 문장씩</option><option value="para">토막(문단)째</option></select></label><button id="btnSl" title="대본의 / // 빗금을 보이기·숨기기 (단축키 /)"></button><div id="posBar"><div class="pbNum"><b id="pbCur">–</b><span id="pbTot"></span></div><div class="pbMid"><div id="pbSec"></div><div class="pbTrack"><i id="pbFill"></i></div></div><div id="pbTag"></div></div>
     <div id="fsCtl" title="대본 글자 크기"><span class="fsLbl">글자 크기</span><button id="fsDn" title="작게">가－</button><input type="range" id="fs" min="18" max="90" value="54"><button id="fsUp" title="크게">가＋</button><b id="fsVal">54</b></div></div>
     <div id="sec"></div>
     <div class="pl" id="prev"></div>
@@ -622,7 +622,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.12.0';
+const VERSION = '0.12.1';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
