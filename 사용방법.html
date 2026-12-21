@@ -1,128 +1,276 @@
-<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>한줄녹화 사용방법</title><style>
-body{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;max-width:860px;margin:0 auto;padding:32px 22px 80px;line-height:1.75;color:#1f2933;background:#f7f8fa;font-size:17px}
-h1{font-size:30px;margin:0 0 6px} .sub{color:#5b6573;margin-bottom:26px}
-h2{font-size:23px;margin:38px 0 12px;padding-bottom:6px;border-bottom:3px solid #e5e7eb} h3{font-size:19px;margin:24px 0 8px}
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>한줄녹화 사용방법</title><style>
+body{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;max-width:980px;margin:0 auto;padding:32px 22px 90px;line-height:1.75;color:#1f2933;background:#f7f8fa;font-size:17px}
+h1{font-size:32px;margin:0 0 6px} .sub{color:#5b6573;margin-bottom:22px;font-size:18px}
+h2{font-size:25px;margin:54px 0 14px;padding-bottom:8px;border-bottom:3px solid #e5e7eb;scroll-margin-top:14px} h3{font-size:20px;margin:30px 0 10px}
 .card{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:18px 22px;margin:14px 0;box-shadow:0 2px 6px rgba(0,0,0,.04)}
 ol li,ul li{margin:6px 0} kbd{display:inline-block;padding:1px 8px;border:1px solid #c5cad1;border-bottom-width:3px;border-radius:6px;background:#fff;font-family:inherit;font-size:15px;font-weight:700}
-b.k{color:#1d4ed8} .warn{background:#fff7ed;border-color:#fdba74} .tip{background:#eff6ff;border-color:#93c5fd} .ok{background:#f0fdf4;border-color:#86efac}
-table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden} td,th{border:1px solid #e3e6ea;padding:8px 12px;text-align:left;vertical-align:top} th{background:#f1f3f6}
-.tabs{display:flex;gap:10px;margin:16px 0} .tabs a{flex:1;text-align:center;padding:14px;border-radius:12px;background:#1d4ed8;color:#fff;text-decoration:none;font-weight:800;font-size:19px} .tabs a.mac{background:#111827}
+.warn{background:#fff7ed;border-color:#fdba74} .tip{background:#eff6ff;border-color:#93c5fd} .ok{background:#f0fdf4;border-color:#86efac}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden;margin:10px 0} td,th{border:1px solid #e3e6ea;padding:8px 12px;text-align:left;vertical-align:top} th{background:#f1f3f6}
 code{background:#eef0f3;padding:1px 6px;border-radius:5px}
+figure{margin:16px 0 8px} figure a{display:block} figure img{width:100%;border-radius:12px;border:1px solid #d6dbe1;box-shadow:0 6px 18px rgba(0,0,0,.12);display:block}
+figcaption{font-size:14px;color:#6b7280;margin-top:6px;text-align:center}
+.n{text-indent:0;display:inline-block;min-width:26px;height:26px;line-height:26px;border-radius:50%;background:#ef4444;color:#fff;font-weight:900;font-size:15px;text-align:center;margin-right:6px;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.3)}
+ul.legend{list-style:none;padding:0} ul.legend li{margin:9px 0;padding-left:36px;text-indent:-36px}
+.good{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin:14px 0}
+.good div{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:16px 18px;box-shadow:0 2px 6px rgba(0,0,0,.04)} .good b{display:block;font-size:18px;margin-bottom:4px} .good span{color:#4b5563;font-size:15.5px}
+.toc{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:14px 22px;columns:2;column-gap:30px;font-size:16px} .toc a{color:#1d4ed8;text-decoration:none;display:block;padding:3px 0} .toc a:hover{text-decoration:underline}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0} .flow span{background:#1d4ed8;color:#fff;border-radius:10px;padding:6px 12px;font-weight:700;font-size:15px} .flow i{color:#9ca3af;font-style:normal;font-weight:900}
+@media (max-width:640px){ .toc{columns:1} body{font-size:16px} }
 </style></head><body>
 <h1>한줄녹화 사용방법</h1>
-<div class="sub">대본을 띄워 놓고 한 줄씩 읽으면, 줄마다 영상 파일이 따로 저장돼요. 틀린 줄만 다시 읽으면 되고, 다 읽으면 버튼 하나로 영상 한 편으로 이어 줘요.</div>
+<div class="sub">대본을 화면에 띄워 놓고 한 줄씩 읽으면, 줄마다 영상이 따로 저장돼요. 틀린 줄만 다시 읽으면 되고, 다 읽으면 버튼 하나로 영상 한 편으로 이어 줘요.<br>아래 그림은 실제 화면을 순서대로 찍은 거예요. 그림을 누르면 크게 볼 수 있어요.</div>
+
+<h2 id="good" style="margin-top:26px">이 프로그램이 좋은 점</h2>
+<div class="good">
+<div><b>🔊 다시 듣고 골라 쓰기</b><span>읽은 줄을 바로 다시 들어 보고, 마음에 안 들면 그 줄만 다시 녹화해요. 여러 번 읽은 것을 나란히 비교해서 제일 좋은 걸 고를 수 있어요. 안 고른 것도 지우지 않고 남겨 둬요.</span></div>
+<div><b>⤓ 버튼 하나로 영상 완성</b><span>고른 녹화만 이어서 영상 한 편을 만들어요. 앞뒤 빈 시간과 키보드 딸깍 소리를 잘라 내고, 줄 사이 쉼을 고르게 맞추고, 소리 크기를 유튜브 기준에 맞추고, 자막 파일까지 만들어요.</span></div>
+<div><b>⏱ 숨 고를 카운트다운</b><span>녹화를 누르면 바로 시작하지 않고 3·2·1 숫자가 캠 화면에 떠요. 소리 없이 숫자만 나와서 녹음에 안 들어가요.</span></div>
+<div><b>⚠ 실수로 넘긴 줄 잡아 주기</b><span>읽다가 Space가 잘못 눌려 너무 짧게 넘어가면 저장하지 않고 멈춰요. 말하는 도중에 넘어간 것 같으면 ⚠ 표시를 남겨서 나중에 그 줄만 다시 볼 수 있어요.</span></div>
+<div><b>✂ 몇 문장씩 읽을지 마음대로</b><span>대본을 줄대로, 한 문장씩, 두 문장씩, 문단째로 나눠 읽을 수 있어요. 중간에 바꿔도 이미 녹화한 문장은 그대로 이어 써요.</span></div>
+<div><b>🎬 OBS처럼 화면 꾸미기</b><span>크로마키(초록 천 빼기), 배경 그림·영상, 카메라 위치와 크기, 마이크 필터, 프롬프터 색과 글꼴까지 바꿀 수 있어요. 바꾼 설정은 자동으로 저장돼요.</span></div>
+</div>
+<div class="card tip">영상과 소리는 이 컴퓨터 안의 작업 폴더에만 저장돼요. 인터넷으로 보내는 기능이 없어요.</div>
+
+<h2 id="toc" style="margin-top:34px">차례</h2>
+<div class="toc">
+<a href="#start">1. 처음 켜기 — 작업 폴더 고르기</a>
+<a href="#screen">2. 화면 한눈에 보기</a>
+<a href="#script">3. 대본 넣기</a>
+<a href="#group">4. 한 번에 몇 문장씩 읽을지</a>
+<a href="#rec">5. 녹화하기</a>
+<a href="#oops">6. 실수로 넘긴 줄 잡기</a>
+<a href="#play">7. 다시 듣고 골라 쓰기</a>
+<a href="#make">8. 영상 내보내기</a>
+<a href="#voice">9. 캠 없이 목소리만</a>
+<a href="#set">10. 설정 — 장면·마이크·프롬프터</a>
+<a href="#folder">11. 작업 폴더 안에 생기는 것</a>
+<a href="#trouble">12. 잘 안 될 때</a>
+</div>
 
 <div class="card ok"><b>한눈에 보는 순서</b>
-<ol><li>작업 폴더 고르기 (처음 한 번)</li><li><b>＋ 대본 추가</b>로 대본 넣기</li><li><b>한 번에</b> 몇 문장씩 읽을지 고르기</li><li><kbd>Enter</kbd> 녹화 시작 → 읽고 <kbd>Space</kbd> → 다음 줄 … 끝나면 <kbd>S</kbd></li><li>마음에 안 드는 줄은 다시 듣고 다시 녹화</li><li><b>⤓ 영상 내보내기</b></li></ol></div>
+<div class="flow"><span>작업 폴더 고르기</span><i>→</i><span>＋ 대본 추가</span><i>→</i><span>Enter 녹화 시작</span><i>→</i><span>읽고 Space</span><i>→</i><span>… 끝나면 S</span><i>→</i><span>✔ 눌러 다시 듣기</span><i>→</i><span>⤓ 영상 내보내기</span></div></div>
 
-<h2>1. 화면 보기</h2>
-<table>
-<tr><th>자리</th><th>무엇</th></tr>
-<tr><td>왼쪽 위</td><td>카메라 미리보기(오른쪽 위 <b>캠 끄기·켜기</b> 버튼), 소리 막대(말할 때 초록~노랑이 좋아요. 빨강이면 너무 커요)</td></tr>
-<tr><td>왼쪽 가운데</td><td>녹화 버튼들, <b>⤓ 영상 내보내기</b>, 장면 고르기</td></tr>
-<tr><td>왼쪽 아래</td><td>대본 줄 목록. ✓ 는 녹화한 줄. <b>✓ 를 누르면 그 줄을 다시 들어요</b></td></tr>
-<tr><td>오른쪽 위</td><td><b>한 번에</b>(몇 문장씩), <b>／ 빗금</b> 보이기·숨기기, 지금 몇 번째 줄인지, 글자 크기</td></tr>
-<tr><td>오른쪽 가운데</td><td>프롬프터. 테두리 친 칸이 지금 읽을 글, 위아래 흐린 글이 앞뒤 줄</td></tr>
-<tr><td>맨 위 오른쪽</td><td><b>⚙ 설정</b>, <b>?</b> 도움말</td></tr>
-</table>
-
-<h2>2. 대본 넣기</h2>
+<h2 id="start">1. 처음 켜기 — 작업 폴더 고르기</h2>
+<p>처음 켜면 환영 창이 떠요. <b>「작업 폴더 고르기」</b>를 눌러 녹화를 모아 둘 폴더를 고르세요. 대본·배경·녹화·완성 영상이 모두 이 폴더 안에 저장돼요.</p>
+<figure><a href="사용방법_그림/01_welcome.jpg" target="_blank"><img src="사용방법_그림/01_welcome.jpg" alt="처음 켰을 때 환영 창"></a><figcaption>처음 켰을 때 — 작업 폴더 고르기</figcaption></figure>
 <ul>
-<li><b>＋ 대본 추가</b> → 파일 가져오기: <b>txt · md · docx(워드) · html · srt/vtt(자막)</b> 을 열 수 있어요. 파일을 창에 끌어다 놓아도 돼요.</li>
-<li>글을 복사해 두고 화면 아무 데서나 <kbd>Ctrl</kbd>+<kbd>V</kbd> (맥 <kbd>⌘</kbd>+<kbd>V</kbd>) 하면 붙여넣기 창이 떠요.</li>
-<li>한글(hwp) 파일은 글을 복사해 붙여 넣거나, 한글에서 txt 로 저장해 넣어 주세요.</li>
-<li>넣은 대본은 작업 폴더의 <code>대본/</code> 에 저장되고, 위쪽 칸에서 골라 열어요.</li>
+<li>빈 폴더를 하나 만들어서 고르면 돼요. 예: <code>D:\녹화작업</code></li>
+<li>「문서」「바탕 화면」「다운로드」 폴더 자체나 C 드라이브 맨 위는 크롬이 막아요. 그 안에 새 폴더를 만들어 고르세요.</li>
+<li>고른 뒤 <b>「파일 수정 허용」</b>을 물으면 허용을 눌러 주세요. 카메라·마이크를 물으면 그것도 <b>허용</b>.</li>
+<li>다음부터는 켜면 같은 폴더를 알아서 열어요. 폴더를 바꾸려면 ⚙ 설정 맨 위 「작업 폴더」 이름을 누르세요.</li>
+</ul>
+
+<h2 id="screen">2. 화면 한눈에 보기</h2>
+<figure><a href="사용방법_그림/04_overview.jpg" target="_blank"><img src="사용방법_그림/04_overview.jpg" alt="전체 화면과 번호"></a><figcaption>대본을 연 뒤의 전체 화면</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>대본 고르기</b> — 넣어 둔 대본 중 하나를 골라 열어요.</li>
+<li><span class="n">2</span><b>＋ 대본 추가</b> — 파일이나 붙여넣기로 새 대본을 넣어요.</li>
+<li><span class="n">3</span><b>카메라 화면</b> — 녹화될 모습 그대로 보여요(크로마키·배경 적용).</li>
+<li><span class="n">4</span><b>⏱ 카운트</b> — 녹화 전 숨 고를 시간(끔·1~10초). 「줄마다」를 켜면 줄이 넘어갈 때마다 세요.</li>
+<li><span class="n">5</span><b>캠 끄기 (목소리만)</b> — 얼굴 없이 목소리만 녹음해요.</li>
+<li><span class="n">6</span><b>소리 막대</b> — 말할 때 초록~노랑이 좋아요. 빨강이면 너무 커요.</li>
+<li><span class="n">7</span><b>녹화 버튼들</b> — 녹화 시작, 앞 줄, 다시 듣기, 다음 줄. 녹화 중에는 다른 버튼으로 바뀌어요.</li>
+<li><span class="n">8</span><b>⤓ 영상 내보내기</b> — 녹화한 줄을 영상 하나로 이어요.</li>
+<li><span class="n">9</span><b>장면</b> — 만들어 둔 장면(배경·카메라 배치)을 골라요.</li>
+<li><span class="n">10</span><b>줄 목록</b> — 대본 전체. 녹화한 줄은 앞에 <b>✔숫자</b>가 붙어요. 줄을 누르면 그 줄로 가요.</li>
+<li><span class="n">11</span><b>한 번에</b> — 몇 문장씩 묶어 읽을지 골라요.</li>
+<li><span class="n">12</span><b>／ 빗금</b> — 대본의 <code>/</code> <code>//</code> 끊어 읽기 표시를 보이거나 숨겨요(단축키 <kbd>/</kbd>).</li>
+<li><span class="n">13</span><b>지금 몇 번째 줄</b> — 몇 번째 줄인지, 어느 부분인지, 녹화했는지 보여 줘요.</li>
+<li><span class="n">14</span><b>글자 크기</b> — 가－ / 가＋ 또는 막대로 프롬프터 글자 크기를 바꿔요.</li>
+<li><span class="n">15</span><b>프롬프터</b> — 테두리 친 칸이 지금 읽을 글, 위아래 흐린 글이 앞뒤 줄이에요. 위 작은 회색 글 <code>(조용히, 낮게)</code>는 연기 메모예요.</li>
+<li><span class="n">16</span><b>⚙ 설정</b> — 장면·마이크·프롬프터 설정.</li>
+<li><span class="n">17</span><b>?</b> — 도움말과 「내 컴퓨터 점검」.</li>
+</ul>
+
+<h2 id="script">3. 대본 넣기</h2>
+<p>위쪽 <b>「＋ 대본 추가」</b>를 누르면 두 가지 방법이 나와요.</p>
+<figure><a href="사용방법_그림/02_add_menu.jpg" target="_blank"><img src="사용방법_그림/02_add_menu.jpg" alt="대본 추가 메뉴"></a><figcaption>＋ 대본 추가</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>파일에서 가져오기</b> — <b>txt · md · 워드(docx) · html · 자막(srt·vtt)</b> 파일을 열어요. 파일을 창에 끌어다 놓아도 돼요.</li>
+<li><span class="n">2</span><b>붙여넣기</b> — 복사한 글을 넣어요. 화면 아무 데서나 <kbd>Ctrl</kbd>+<kbd>V</kbd>(맥은 <kbd>⌘</kbd>+<kbd>V</kbd>)를 눌러도 이 창이 떠요.</li>
+</ul>
+<figure><a href="사용방법_그림/03_paste.jpg" target="_blank"><img src="사용방법_그림/03_paste.jpg" alt="대본 붙여넣기 창"></a><figcaption>붙여넣기 창</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>대본 이름</b> — 목록에 보일 이름이에요. 녹화 폴더 이름도 이걸 따라가요.</li>
+<li><span class="n">2</span><b>대본 내용</b> — 워드·한글·웹페이지·유튜브 자막에서 복사한 글도 돼요. 아래에 글자 수와 문장 수가 나와요.</li>
+<li><span class="n">3</span><b>저장하고 열기</b> — 저장하고 바로 열어요.</li>
 </ul>
 <div class="card tip"><b>대본에 적어 두면 좋은 것</b> (안 적어도 돼요)<br>
-<code>【1부】</code> 구간 이름(읽지 않음) · <code>(천천히, 낮게)</code> 괄호만 있는 줄은 다음 줄 연기 메모 · <code>0012 그날 밤…</code> 맨 앞 숫자는 줄 번호 · <code>【2부 | 장면=법정】</code> 이 줄부터 '법정' 장면으로</div>
+<code>【1부 | 골목 끝 빈집】</code> 부분 이름(읽지 않음, 목록에 주황 제목으로 보임) ·
+<code>(조용히, 낮게)</code> 괄호만 있는 줄은 다음 줄의 연기 메모 ·
+<code>/</code> <code>//</code> 끊어 읽기 표시 ·
+<code>0012 그날 밤…</code> 맨 앞 숫자는 줄 번호 ·
+<code>【2부 | 장면=법정】</code> 이 줄부터 '법정' 장면으로 바꾸기<br>
+한글(hwp) 파일은 글을 복사해 붙여 넣거나, 한글에서 txt로 저장해 넣어 주세요.</div>
 
-<h2>3. 한 번에 몇 문장씩</h2>
-<p>프롬프터 위 <b>「한 번에」</b>에서 고르면 문장을 알아서 나눠 묶어요.</p>
-<ul><li><b>대본 줄대로</b> — 파일의 한 줄이 한 번 읽기</li><li><b>한 문장씩 / 두 문장씩 / 세 문장씩</b> — 아무 글이나 넣어도 문장으로 나눠 줘요</li><li><b>토막(문단)째</b> — 빈 줄로 나뉜 덩어리째</li></ul>
-<div class="card warn">녹화를 시작한 대본은 이 방식을 바꾸지 마세요. 줄 번호가 달라져서 녹화한 줄과 안 맞아요.</div>
+<h3>이름이 같은 대본을 넣으면</h3>
+<p>이미 있는 대본과 이름이 같으면(.txt든 .md든 상관없이) 이 창이 떠요.</p>
+<figure><a href="사용방법_그림/18_clash.jpg" target="_blank"><img src="사용방법_그림/18_clash.jpg" alt="같은 이름의 대본 창"></a><figcaption>같은 이름의 대본이 있을 때</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>새 이름</b> — 비어 있는 이름(예: <code>이름_2</code>)을 미리 적어 둬요. 고쳐도 돼요.</li>
+<li><span class="n">2</span><b>새 이름으로 저장</b> — 대부분은 이걸 누르세요. <kbd>Enter</kbd>도 같아요.</li>
+<li><span class="n">3</span><b>취소</b> — 아무것도 바뀌지 않아요.</li>
+</ul>
+<div class="card warn"><b>「덮어쓰기」는 조심하세요.</b> 녹화는 대본 이름 폴더에 저장돼요. 그래서 이미 녹화한 대본을 덮어쓰면 새 대본과 예전 녹화가 섞여요. 녹화가 있으면 빨간 글씨로 알려 주고 한 번 더 물어봐요.</div>
 
-<h2>4. 녹화하기</h2>
+<h2 id="group">4. 한 번에 몇 문장씩 읽을지</h2>
+<p>프롬프터 위 <b>「한 번에」</b>에서 고르면 문장을 알아서 나눠 묶어요. 아래 그림은 「두 문장씩」을 고른 모습이에요. 초록 칸 안의 두 문장을 한 번에 읽어요.</p>
+<figure><a href="사용방법_그림/05_group.jpg" target="_blank"><img src="사용방법_그림/05_group.jpg" alt="두 문장씩 묶어 읽기"></a><figcaption>「두 문장씩」 — 한 줄에 두 문장</figcaption></figure>
 <table>
-<tr><th>키</th><th>멈춰 있을 때</th><th>녹화 중일 때</th></tr>
-<tr><td><kbd>Enter</kbd></td><td>녹화 시작</td><td>—</td></tr>
-<tr><td><kbd>Space</kbd></td><td>—</td><td><b>이 줄 저장하고 다음 줄 바로 녹화</b></td></tr>
-<tr><td><kbd>R</kbd></td><td>—</td><td>이 줄 다시 읽기 (방금 것은 저장 안 함)</td></tr>
-<tr><td><kbd>←</kbd></td><td>앞 줄로</td><td>앞 줄 다시 읽기</td></tr>
-<tr><td><kbd>→</kbd></td><td>다음 줄로</td><td>이 줄 건너뛰기</td></tr>
-<tr><td><kbd>P</kbd></td><td>방금 저장한 줄 다시 듣기</td><td>지금 줄은 버리고 방금 줄 다시 듣기</td></tr>
-<tr><td><kbd>S</kbd></td><td>—</td><td>이 줄 저장하고 끝내기</td></tr>
-<tr><td><kbd>Esc</kbd></td><td>—</td><td>지금 줄 버리고 멈춤</td></tr>
-<tr><td><kbd>/</kbd></td><td colspan="2">빗금(/ //) 켜기·끄기 (프롬프터 위 「／ 빗금」 버튼과 같음)</td></tr>
+<tr><th>고르는 것</th><th>이렇게 나눠요</th></tr>
+<tr><td>대본 줄대로</td><td>파일의 한 줄이 한 번 읽기</td></tr>
+<tr><td>한 문장씩 · 두 문장씩 · 세 문장씩</td><td>아무 글이나 넣어도 문장으로 나눠 묶어 줘요</td></tr>
+<tr><td>토막(문단)째</td><td>빈 줄로 나뉜 덩어리째</td></tr>
+</table>
+<div class="card ok"><b>중간에 바꿔도 괜찮아요.</b> 예를 들어 「두 문장씩」으로 읽다가 「한 문장씩」으로 바꾸면, 이미 읽은 문장은 목록에 <b>☑</b>(다른 묶음으로 녹화됨)로 표시되고 영상 내보내기에 그대로 들어가요. 일부만 녹화된 줄은 <b>◐</b>로 보여요. 같은 문장을 지금 방식으로 다시 읽으면 그게 먼저 쓰여요.</div>
+
+<h2 id="rec">5. 녹화하기</h2>
+<h3>① 녹화 시작 — 카운트다운</h3>
+<p>읽을 줄에서 <kbd>Enter</kbd>(또는 「● 녹화 시작」)를 누르면, 캠 화면 가운데에 숫자가 떠요. 숫자가 다 줄면 녹화가 시작돼요.</p>
+<figure><a href="사용방법_그림/06_countdown.jpg" target="_blank"><img src="사용방법_그림/06_countdown.jpg" alt="카운트다운"></a><figcaption>녹화 전 카운트다운 — 빨간 칸에서 초를 바꿔요</figcaption></figure>
+<ul>
+<li>처음 값은 2초예요. 캠 화면 위 <b>⏱ 카운트</b>에서 끔, 1초부터 10초까지 고를 수 있어요.</li>
+<li><b>「줄마다」</b>를 켜면 줄이 넘어갈 때마다 세요. 꺼 두면 녹화를 처음 시작할 때만 세요.</li>
+<li>세는 동안은 녹화되지 않고 소리도 안 나요. 세는 중에 <kbd>Esc</kbd>(또는 「✕ 카운트 취소」)를 누르면 멈춰요.</li>
+<li>숫자는 캠 화면에만 보이고 녹화 파일에는 들어가지 않아요.</li>
+</ul>
+
+<h3>② 읽고 Space — 다음 줄</h3>
+<p>녹화 중에는 카메라 테두리가 빨개지고 오른쪽 위에 <b>● REC 시간</b>이 나와요. 아래 버튼이 녹화용으로 바뀌어요.</p>
+<figure><a href="사용방법_그림/07_rec.jpg" target="_blank"><img src="사용방법_그림/07_rec.jpg" alt="녹화 중 화면"></a><figcaption>녹화 중 — 프롬프터 왼쪽 줄이 빨간색</figcaption></figure>
+<table>
+<tr><th>번호</th><th>버튼</th><th>키</th><th>하는 일</th></tr>
+<tr><td><span class="n">1</span></td><td>저장하고 다음 줄</td><td><kbd>Space</kbd></td><td><b>이 줄을 저장하고 바로 다음 줄 녹화.</b> 제일 많이 쓰는 키예요</td></tr>
+<tr><td><span class="n">2</span></td><td>다시 읽기</td><td><kbd>R</kbd></td><td>방금 읽은 것은 버리고 이 줄을 처음부터 다시</td></tr>
+<tr><td><span class="n">3</span></td><td>앞 줄 다시</td><td><kbd>←</kbd></td><td>앞 줄로 돌아가 다시 읽기(이미 저장한 앞 줄은 새 것으로 바뀜)</td></tr>
+<tr><td><span class="n">4</span></td><td>건너뛰기</td><td><kbd>→</kbd></td><td>이 줄은 저장하지 않고 다음 줄로</td></tr>
+<tr><td><span class="n">5</span></td><td>다시 듣기</td><td><kbd>P</kbd></td><td>지금 줄은 버리고 방금 저장한 줄을 들어 보기</td></tr>
+<tr><td><span class="n">6</span></td><td>저장하고 끝내기</td><td><kbd>S</kbd></td><td>이 줄을 저장하고 녹화를 멈춤</td></tr>
+<tr><td><span class="n">7</span></td><td>버리고 멈춤</td><td><kbd>Esc</kbd></td><td>지금 줄은 저장하지 않고 멈춤</td></tr>
 </table>
 <ul>
-<li>키보드 대신 화면 버튼을 눌러도 돼요.</li>
 <li>줄이 바뀐 직후 잠깐 글자가 주황색이에요. <b>흰색(또는 고른 글자색)이 되면 읽기 시작</b>하세요.</li>
-<li>말끝이 잘리지 않게 <kbd>Space</kbd> 를 누른 뒤 0.3초를 더 녹화해요.</li>
-<li><b>PPT 리모컨·발판 페달</b>도 돼요: 다음 = 저장하고 다음 줄, 이전 = 다시 읽기(멈춰 있으면 앞 줄), 화면 끄기 버튼 = 멈춤. 키보드 소리가 녹음에 안 들어가 좋아요.</li>
+<li>말끝이 잘리지 않게 <kbd>Space</kbd>를 누른 뒤 0.3초를 더 녹화해요.</li>
+<li>멈춰 있을 때 <kbd>←</kbd> <kbd>→</kbd>는 앞 줄·다음 줄로 옮겨 가기, <kbd>P</kbd>는 방금 줄 다시 듣기예요.</li>
+<li><b>PPT 리모컨·발판 페달</b>도 돼요. 다음 = 저장하고 다음 줄, 이전 = 다시 읽기(멈춰 있으면 앞 줄), 화면 끄기 버튼 = 멈춤. 키보드 소리가 녹음에 안 들어가 좋아요.</li>
 </ul>
 
-<div class="card tip"><b>🎙 캠 없이 목소리만 녹음하기</b> — 웹캠이 없거나 얼굴 없이 목소리만 담고 싶으면 카메라 화면 오른쪽 위 <b>「🎙 캠 끄기 (목소리만)」</b>를 누르세요. 다시 누르면(「📷 캠 켜기」) 캠이 돌아와요. 카메라가 안 열릴 때 뜨는 버튼으로도 켤 수 있어요. 녹화·다시 듣기·영상 내보내기는 똑같이 되고, 화면에는 장면 배경만 담겨요. 배경을 안 깔았으면 검은 화면이에요.</div>
+<h2 id="oops">6. 실수로 넘긴 줄 잡기</h2>
+<h3>너무 짧게 넘어가면 — 저장하지 않고 멈춤</h3>
+<p>글자 수에 비해 말이 안 되게 빨리 <kbd>Space</kbd>를 누르면(1초에 14자보다 빠르면) 실수로 본 거예요. 그 줄은 <b>저장하지 않고 녹화를 멈춰요.</b> 그 줄에 그대로 있으니 <kbd>Enter</kbd>로 다시 읽으면 돼요.</p>
+<figure><a href="사용방법_그림/08_short.jpg" target="_blank"><img src="사용방법_그림/08_short.jpg" alt="너무 짧게 넘어갔을 때 알림"></a><figcaption>오른쪽 아래 빨간 알림 — 0007 줄은 저장되지 않았어요</figcaption></figure>
+<p>「네.」처럼 원래 짧은 줄은 걸리지 않아요.</p>
 
-<h2>5. 다시 듣고 고르기</h2>
+<h3>말하는 중에 넘어가면 — ⚠ 표시</h3>
+<p><kbd>Space</kbd>를 누른 뒤에도 말소리가 이어지면, 문장 중간에 넘어갔을 수 있어요. 이때는 저장은 하고 <b>⚠</b>를 남겨요.</p>
+<figure><a href="사용방법_그림/09_list.jpg" target="_blank"><img src="사용방법_그림/09_list.jpg" alt="목록의 체크와 경고 표시"></a><figcaption>줄 목록 — 초록 칸은 세 번 읽은 줄(✔3), 주황 칸은 ⚠ 줄</figcaption></figure>
 <ul>
-<li>목록에서 <b>✓ 를 누르거나</b> <kbd>P</kbd> 를 누르면 그 줄을 다시 들어요.</li>
-<li>듣는 창에서 <b>「마음에 안 들면 다시 녹화」</b>(<kbd>R</kbd>) → 다시 읽고 <kbd>Space</kbd> 하면 새것으로 바뀌고, <b>원래 읽던 자리로 돌아가요</b>.</li>
-<li>다시 읽은 줄은 <b>새 것 / 전 것</b>을 눌러 비교하고, 마음에 드는 쪽에서 <b>「✔ 이걸로 쓰기」</b>를 누르면 그걸로 정해져요. 몇 번이든 다시 읽을 수 있어요.</li>
-<li>안 쓰는 녹화는 지우지 않고 <code>녹화/대본이름/_버림</code> 폴더로 옮겨 둬요.</li>
+<li>목록에서 그 줄 앞에 주황 <b>⚠</b>가 붙고, 위쪽에도 「⚠ 녹화됨 (중간에 넘어갔나 확인)」이 보여요.</li>
+<li>⚠를 눌러 들어 보고, 괜찮으면 그대로 두세요. 끊겼으면 다시 녹화하면 ⚠가 사라져요.</li>
+<li>영상 내보내기를 누르면 「⚠ 줄이 몇 개 있어요」 하고 한 번 더 알려 줘요.</li>
+<li>실수한 걸 바로 알았으면 <kbd>←</kbd>를 눌러 그 줄을 바로 다시 읽어도 돼요.</li>
 </ul>
 
-<h2>6. 영상 내보내기</h2>
-<p><b>⤓ 영상 내보내기</b> → 「만들기」. 줄마다 고른 녹화만 이어서 <b>영상 한 편</b>을 만들어요.</p>
+<h2 id="play">7. 다시 듣고 골라 쓰기</h2>
+<p>목록의 <b>✔숫자</b>를 누르거나 <kbd>P</kbd>를 누르면 다시 듣기 창이 떠요. <b>✔ 옆 숫자는 그 문장을 몇 번 녹화했는지</b>예요. 2 이상이면 골라 쓸 수 있어요.</p>
+<figure><a href="사용방법_그림/10_play.jpg" target="_blank"><img src="사용방법_그림/10_play.jpg" alt="다시 듣기 창"></a><figcaption>다시 듣기 — 세 번 읽은 0003 줄</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>몇 번째 녹화</b> — 눌러서 하나씩 들어 봐요. 「지금 쓰는 것」이 영상에 들어가는 녹화예요.</li>
+<li><span class="n">2</span><b>✔ 이걸로 쓰기</b> — 지금 듣는 녹화를 영상에 쓸 것으로 정해요. 언제든 다시 바꿀 수 있어요.</li>
+<li><span class="n">3</span><b>마음에 안 들면 다시 녹화</b> (<kbd>R</kbd>) — 바로 다시 읽고 <kbd>Space</kbd>를 누르면 새 녹화가 생기고, <b>원래 읽던 자리로 돌아가요.</b></li>
+</ul>
 <ul>
-<li>앞뒤 빈 시간과 키보드 소리를 자르고, 줄 사이 쉼을 고르게 맞추고, 이음매를 부드럽게 해요.</li>
-<li>소리 크기를 유튜브 기준(-14 LUFS)에 맞추고, 원하면 자막 파일(.srt)도 만들어요.</li>
-<li>결과는 작업 폴더의 <code>완성/대본이름.mp4</code>. 녹화 원본은 그대로 둬요.</li>
-<li>만드는 동안 탭을 닫거나 창을 최소화하지 마세요.</li>
+<li>몇 번이든 다시 읽을 수 있어요. 안 쓰는 녹화는 지우지 않고 <code>녹화/대본이름/_버림</code> 폴더에 옮겨 둬요.</li>
+<li>녹화가 하나뿐인 줄은 버튼 대신 안내가 나와요. 다른 묶음(두 문장씩 등)으로 읽은 녹화는 문장이 달라서 여기서 고를 수 없어요.</li>
 </ul>
 
-<h2>7. 설정 (⚙)</h2>
-<p>설정 창 맨 위의 <b>✕ 닫기</b>(또는 <kbd>Esc</kbd>)로 닫아요. 칸마다 <b>↺ 초기화</b>, 맨 위에 <b>↺ 모든 설정 초기화</b>가 있어요. 바꾸면 바로 저장돼요.</p>
-<h3>장면 (카메라·크로마키·배경·색)</h3>
-<ul>
-<li><b>카메라 위치·크기</b> — 미리보기를 마우스로 끌어 옮기고, 휠로 크기를 바꿔요. 가장자리 자르기, 좌우 뒤집기.</li>
-<li><b>크로마키</b> — 초록 천을 뒤에 걸었으면 「미리보기에서 색 찍기」를 누르고 초록 천을 누르세요.</li>
-<li><b>배경</b> — 그림이나 영상을 골라 뒤에 깔아요. 작업 폴더의 <code>배경/</code> 에 넣어 두면 골라 쓸 수 있어요.</li>
-<li>장면을 여러 개 만들어 두고(예: 기본, 법정) 대본에서 <code>장면=법정</code> 으로 바꿀 수 있어요.</li>
+<h2 id="make">8. 영상 내보내기</h2>
+<p>다 읽었으면 <b>「⤓ 영상 내보내기」</b>를 누르세요. 줄마다 고른 녹화만 이어서 영상 한 편을 만들어요.</p>
+<figure><a href="사용방법_그림/11_make.jpg" target="_blank"><img src="사용방법_그림/11_make.jpg" alt="영상 내보내기 창"></a><figcaption>영상 내보내기 — 보통은 그대로 「만들기」만 누르면 돼요</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>줄 범위</b> — 일부만 만들고 싶을 때(예: 1~50번째 줄).</li>
+<li><span class="n">2</span><b>줄 사이 쉼</b> — 줄과 줄 사이를 이만큼으로 고르게 맞춰요. 아래 「구간이 바뀔 때 쉼」은 【1부】【2부】가 바뀔 때.</li>
+<li><span class="n">3</span><b>줄 안의 긴 멈춤</b> — 한 줄 안에서 너무 오래 쉰 곳을 줄여요.</li>
+<li><span class="n">4</span><b>키 소리·짧은 잡음</b> — 말소리 없는 곳의 키보드 딸깍 소리를 지워요.</li>
+<li><span class="n">5</span><b>줄 이음매</b> — 줄과 줄을 부드럽게 겹쳐 이어요.</li>
+<li><span class="n">6</span><b>소리 크기</b> — 유튜브 기준(-14 LUFS)에 맞추고 튀는 소리를 잡아요.</li>
+<li><span class="n">7</span><b>자막 파일</b> — 대본 글로 자막(.srt)도 만들어요. 유튜브에 같이 올리면 돼요.</li>
+<li><span class="n">8</span><b>만들기</b> — 시작! 만드는 동안 탭을 닫거나 창을 최소화하지 마세요.</li>
 </ul>
+<figure><a href="사용방법_그림/12_make_done.jpg" target="_blank"><img src="사용방법_그림/12_make_done.jpg" alt="영상 내보내기 끝"></a><figcaption>다 됐어요 — 작업 폴더의 완성 폴더에 영상과 자막이 생겨요</figcaption></figure>
+<ul>
+<li>결과는 작업 폴더의 <code>완성/대본이름.mp4</code>, 자막은 <code>완성/대본이름.srt</code>예요.</li>
+<li>녹화 원본은 그대로 남아요. 설정을 바꿔 몇 번이든 다시 만들 수 있어요(같은 이름이면 새로 바꿔 써요).</li>
+</ul>
+
+<h2 id="voice">9. 캠 없이 목소리만</h2>
+<p>웹캠이 없거나 얼굴 없이 목소리만 담고 싶으면, 캠 화면 오른쪽 위 <b>「캠 끄기 (목소리만)」</b>를 누르세요. 다시 누르면(「📷 캠 켜기」) 캠이 돌아와요.</p>
+<figure><a href="사용방법_그림/17_voice.jpg" target="_blank"><img src="사용방법_그림/17_voice.jpg" alt="목소리만 녹음"></a><figcaption>목소리만 녹음 — 화면에는 장면 배경만 담겨요</figcaption></figure>
+<p>녹화·다시 듣기·영상 내보내기는 똑같이 돼요. 배경을 안 깔았으면 검은 화면이에요.</p>
+
+<h2 id="set">10. 설정 — 장면·마이크·프롬프터</h2>
+<p>오른쪽 위 <b>⚙ 설정</b>을 누르면 오른쪽에 설정 창이 열려요. 바꾸면 바로 저장되고, 칸마다 <b>↺ 초기화</b>가 있어요.</p>
+<h3>장면 (카메라·크로마키·배경)</h3>
+<figure><a href="사용방법_그림/13_settings.jpg" target="_blank"><img src="사용방법_그림/13_settings.jpg" alt="설정 창 장면"></a><figcaption>설정 창 — 크로마키 칸을 연 모습</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>↺ 모든 설정 초기화</b> — 화면·프롬프터·마이크 설정을 처음으로(녹화·대본은 그대로).</li>
+<li><span class="n">2</span><b>✕ 닫기</b> — 설정 창을 닫아요(<kbd>Esc</kbd>도 돼요).</li>
+<li><span class="n">3</span><b>장면 버튼</b> — 장면을 여러 개 만들어 두고(예: 기본, 법정) 대본에서 <code>장면=법정</code>으로 바꿀 수 있어요. 장면을 파일로 내보내 다른 컴퓨터로 옮길 수도 있어요.</li>
+<li><span class="n">4</span><b>크로마키 (초록 빼기)</b> — 뒤에 초록 천을 걸었으면 「켜기」를 누르고 「미리보기에서 색 찍기」로 초록 천을 누르세요. 「누끼 확인(흑백)」으로 사람만 하얗게 남는지 보며 맞춰요.</li>
+<li><span class="n">5</span><b>배경</b> — 사람 뒤에 깔 그림이나 영상을 골라요.</li>
+</ul>
+<figure><a href="사용방법_그림/14_chroma_bg.jpg" target="_blank"><img src="사용방법_그림/14_chroma_bg.jpg" alt="크로마키와 배경을 켠 모습"></a><figcaption>크로마키를 켜고 배경 그림을 깐 모습 — 초록 천 대신 배경이 보여요</figcaption></figure>
+<ul>
+<li><b>배경 파일 가져오기</b>로 그림(jpg·png·webp)이나 영상(mp4·webm)을 넣어요. 작업 폴더의 <code>배경/</code>에 직접 넣어도 돼요.</li>
+<li><b>카메라 위치·크기</b> 칸에서 크기·위치·가장자리 자르기·좌우 뒤집기. 설정 창이 열려 있을 때 카메라 화면을 마우스로 끌면 옮겨지고, 휠로 크기가 바뀌어요.</li>
+<li><b>색 보정</b> 칸에서 카메라 밝기·대비·채도·색온도를 바꿔요.</li>
+</ul>
+
 <h3>🎙 마이크 소리</h3>
-<ul>
-<li>기본은 <b>원음 그대로</b>예요. 좋은 마이크라면 그대로 두는 게 제일 좋아요.</li>
-<li><b>「✨ 내 마이크 점검하기」</b> — 조용히 3초, 문장 하나 읽기로 방 소음과 목소리를 재서, 꼭 필요한 것만 켜 줘요.</li>
-<li>잡음 차단(노이즈 게이트)·고역 통과·EQ·컴프레서·리미터를 하나씩 켜고 끌 수 있어요. <b>「● 5초 시험 녹음」</b>으로 필터 전·후를 들어 보세요.</li>
-<li>설정은 마이크마다, 작업 폴더마다 따로 저장돼요.</li>
+<figure><a href="사용방법_그림/15_mic.jpg" target="_blank"><img src="사용방법_그림/15_mic.jpg" alt="마이크 설정"></a><figcaption>마이크 소리 — OBS 필터처럼</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>✨ 내 마이크 점검하기</b> — 3초 조용히, 8초 동안 문장 읽기로 방 잡음과 목소리 크기를 재서 알려 줘요.</li>
+<li><span class="n">2</span><b>빠른 설정</b> — 원음 그대로(추천) · 조용한 방 · 시끄러운 방 · 방송 목소리.</li>
+<li><span class="n">3</span><b>입력 막대</b> — 지금 마이크로 들어오는 소리.</li>
+<li><span class="n">4</span><b>필터 하나씩</b> — 음량, 저음 자르기, 노이즈 게이트, 잡음 억제, EQ, 컴프레서, 리미터를 켜고 끄고 조절해요.</li>
 </ul>
-<h3>프롬프터 꾸미기</h3>
-<ul>
-<li><b>바탕</b>: 검정·흰색·밤하늘 남색·종이 미색·칠판 초록·회색·검정+노란 글씨, 또는 <b>직접 고르기</b>(바탕·글자·읽는 칸 색)</li>
-<li><b>글꼴</b>: 프리텐다드·본고딕·본명조·나눔고딕은 프로그램에 들어 있어요. 「내 컴퓨터 글꼴 모두 불러오기」로 깔린 글꼴도 쓸 수 있어요.</li>
-<li>굵기, 줄 간격, 앞뒤 줄 밝기, 좌우 반전(프롬프터 거울용), 자동 빗금</li>
-<li>글자 크기는 프롬프터 오른쪽 위 <b>가－ / 가＋</b></li>
-</ul>
-<h3>장치·녹화</h3>
-<ul><li>카메라·마이크 고르기, 화질(1080p / 720p — 화면이 끊기면 720p), 합성 전 원본도 같이 저장하기</li></ul>
+<div class="card tip">좋은 마이크라면 <b>「원음 그대로」</b>가 제일 좋아요. 필터를 켜면 오히려 소리가 나빠질 수 있어요. 아래 <b>「● 5초 시험 녹음」</b>으로 필터 전·후를 들어 보고 정하세요. 설정은 마이크마다, 작업 폴더마다 따로 저장돼요.</div>
 
-<h2>8. 작업 폴더 안</h2>
+<h3>프롬프터 꾸미기</h3>
+<figure><a href="사용방법_그림/16_prompter.jpg" target="_blank"><img src="사용방법_그림/16_prompter.jpg" alt="프롬프터 설정"></a><figcaption>바탕을 「종이 미색」, 글꼴을 「본명조」로 바꾼 모습</figcaption></figure>
+<ul class="legend">
+<li><span class="n">1</span><b>바탕</b> — 검정·흰색·밤하늘 남색·종이 미색·칠판 초록 등. 아래 「색 직접」으로 바탕·글자·읽는 칸 색을 마음대로.</li>
+<li><span class="n">2</span><b>글꼴</b> — 프리텐다드·본고딕·본명조·나눔고딕은 프로그램에 들어 있어요. 「내 컴퓨터 글꼴 모두 불러오기」로 깔린 글꼴도 쓸 수 있어요.</li>
+<li><span class="n">3</span><b>굵기</b> — 그 아래 앞뒤 줄 밝기, 줄 간격, 자동 빗금, 좌우 반전(반사 유리 프롬프터용).</li>
+<li><span class="n">4</span><b>↺ 프롬프터 설정 초기화</b></li>
+</ul>
+<p><b>장치·녹화</b> 칸에서는 카메라·마이크 고르기, 화질(1080p / 720p — 화면이 끊기면 720p), 합성 전 원본도 같이 저장하기를 정해요.</p>
+
+<h2 id="folder">11. 작업 폴더 안에 생기는 것</h2>
 <table>
+<tr><th>폴더·파일</th><th>무엇</th></tr>
 <tr><td><code>대본/</code></td><td>넣은 대본</td></tr>
 <tr><td><code>배경/</code></td><td>배경 그림·영상</td></tr>
-<tr><td><code>녹화/대본이름/0012_t1.mp4</code> (브라우저에 따라 .webm)</td><td>줄마다 녹화 (다시 읽으면 t2, t3 …)</td></tr>
-<tr><td><code>녹화/대본이름/_버림/</code></td><td>안 쓰기로 한 녹화</td></tr>
+<tr><td><code>녹화/대본이름/0012_t1.mp4</code></td><td>줄마다 녹화(브라우저에 따라 .webm). 다시 읽으면 t2, t3 …</td></tr>
+<tr><td><code>녹화/대본이름/녹화기록.jsonl</code></td><td>언제 어떤 문장을 읽었는지 기록(지우지 마세요)</td></tr>
+<tr><td><code>녹화/대본이름/_버림/</code></td><td>안 쓰기로 한 녹화(지우지 않고 모아 둠)</td></tr>
 <tr><td><code>완성/</code></td><td>내보낸 영상과 자막</td></tr>
 <tr><td><code>장면.json · 마이크설정.json</code></td><td>장면·마이크 설정</td></tr>
 </table>
+<div class="card warn">녹화 파일 이름을 직접 바꾸거나 옮기면 목록의 ✔가 사라질 수 있어요. 정리는 프로그램 안에서 해 주세요.</div>
 
-<h2>9. 잘 안 될 때</h2>
+<h2 id="trouble">12. 잘 안 될 때</h2>
+<p>도움말(<b>?</b>)이나 처음 창의 <b>「🔍 내 컴퓨터 점검」</b>을 누르면 무엇이 되고 안 되는지 한 번에 보여 줘요. 안 되는 게 있으면 이 화면을 캡처해서 보내 주세요.</p>
+<figure><a href="사용방법_그림/19_diag.jpg" target="_blank"><img src="사용방법_그림/19_diag.jpg" alt="내 컴퓨터 점검"></a><figcaption>내 컴퓨터 점검 — 모두 ✅면 정상</figcaption></figure>
 <ul>
-<li>크롬(또는 엣지) 최신판에서 열어 주세요.</li>
-<li>녹화 중에는 창을 최소화하지 마세요.</li>
-<li>소리 막대가 빨강이면 마이크 음량을 낮추세요.</li>
-<li>화면이 끊기면 설정 → 장치·녹화 → 화질을 720p로.</li>
-<li>카메라가 안 나오면 다른 프로그램(줌·OBS 등)이 카메라를 쓰고 있지 않은지, 한줄녹화 탭이 하나만 열려 있는지 보세요.</li>
+<li><b>크롬(또는 엣지) 최신판</b>에서 열어 주세요. 브레이브·파이어폭스·웨일은 폴더 저장이 안 돼요.</li>
+<li><b>카메라가 안 나오면</b> ① 주소창 왼쪽 자물쇠 → 카메라 「허용」 ② 윈도우 설정 → 개인정보 및 보안 → 카메라 → 「카메라 액세스」와 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기 ③ 줌·OBS 같은 다른 프로그램이 카메라를 쓰고 있지 않은지, 한줄녹화 탭이 하나만 열려 있는지 보세요.</li>
+<li><b>화면이 빨간 줄과 함께 「오류가 났어요」</b>가 뜨면 그 화면을 캡처해서 보내 주세요.</li>
+<li><b>녹화 중에는 창을 최소화하지 마세요.</b> 크롬이 녹화를 멈출 수 있어요.</li>
+<li><b>소리 막대가 빨강</b>이면 마이크 음량을 낮추세요.</li>
+<li><b>화면이 끊기면</b> 설정 → 장치·녹화 → 화질을 720p로.</li>
+<li><b>검은 「켜기」 창을 누르지 마세요.</b> 작게 내려 두기만 하세요. 그 창을 닫으면 프로그램이 꺼져요.</li>
 <li>설치·켜기 문제는 <b>설치방법</b>의 「잘 안 될 때」를 봐 주세요.</li>
 </ul>
+<p style="color:#9ca3af;font-size:14px;margin-top:40px">그림 속 사람·대본은 설명을 위한 예시예요.</p>
 </body></html>

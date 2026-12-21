@@ -326,7 +326,7 @@
   #cdCtl select { font-size:14px; font-weight:800; padding:3px 4px; border-radius:7px; background:#1f2937; color:#fde68a; border:1px solid #92400e; }
   #cdCtl label { display:flex; align-items:center; gap:3px; font-size:13px; color:#fef3c7; cursor:pointer; }
   #cdCtl.off { border-color:#64748b; color:#94a3b8; } #cdCtl.off label { opacity:.4; pointer-events:none; }
-  #cdBox { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:min(160px,42%); aspect-ratio:1; display:none; align-items:center; justify-content:center; z-index:6; pointer-events:none; }
+  #cdBox { position:absolute; left:50%; top:56%; transform:translate(-50%,-50%); height:min(160px,58%); width:auto; aspect-ratio:1; display:none; align-items:center; justify-content:center; z-index:6; pointer-events:none; }
   #cdBox.on { display:flex; }
   #cdBox svg { position:absolute; inset:0; transform:rotate(-90deg); }
   #cdBox circle { fill:rgba(15,23,42,.95); stroke:#334155; stroke-width:8; }
@@ -368,7 +368,7 @@
   }
   #play video { width:100%; max-height:60vh; background:#000; border-radius:10px; }
   #list .cov .tk { color:#5eead4; }
-  #list .warn .tk { color:#fb923c; font-weight:900; }
+  #list div.warn .tk { color:#fb923c; font-weight:900; } #pbTag.warn { background:#7c2d12; color:#fed7aa; }
   #list .cov { opacity:.85; }
   #clash { z-index:400; } #clashMsg .warn { color:#fca5a5; font-weight:700; } #clashOver.danger { border-color:#ef4444; color:#fca5a5; }
   #playNote { font-size:14px; color:#94a3b8; margin:-4px 0 10px; } #playNote:empty { display:none; }
@@ -633,7 +633,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.2';
+const VERSION = '0.13.3';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1026,7 +1026,7 @@ function info() {
   $('pbSec').textContent = l ? ((l.sec || '') + (l.scene ? ' · 장면 ' + l.scene : '') || '줄 번호 ' + l.id) : (n ? '끝까지 다 읽었어요' : '대본을 고르세요');
   $('pbFill').style.width = n ? (k / n * 100).toFixed(1) + '%' : '0';
   const cv = l && !S.takes[l.id] && S.cover[l.id];
-  const tg = $('pbTag'); tg.className = l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? (warnOf(l) ? '⚠ 녹화됨 (중간에 넘어갔나 확인)' : '✓ 녹화됨') : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
+  const tg = $('pbTag'); tg.className = l && warnOf(l) ? 'warn' : l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? (warnOf(l) ? '⚠ 녹화됨 (중간에 넘어갔나 확인)' : '✓ 녹화됨') : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
   $('progTxt').textContent = n ? `녹화 ${done} / ${n}` + (done >= n ? ' · 다 읽었어요!' : '') : '대본을 고르세요';
   $('progFill').style.width = n ? (done / n * 100).toFixed(1) + '%' : '0';
   renderKeys();
