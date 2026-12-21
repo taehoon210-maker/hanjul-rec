@@ -300,7 +300,7 @@ async function pickCodecs(W, H) {
   let vcfg = null;
   for (const codec of vlist) {
     for (const hw of ['prefer-hardware', 'no-preference']) {
-      const c = { codec, width: W, height: H, bitrate: H >= 1080 ? 8_000_000 : 5_000_000, framerate: 30, avc: { format: 'avc' }, hardwareAcceleration: hw };
+      const c = { codec, width: W, height: H, bitrate: Math.min(H >= 1080 ? 8_000_000 : 5_000_000, typeof vbr === 'function' ? vbr() : 1e9), framerate: 30, avc: { format: 'avc' }, hardwareAcceleration: hw };
       try { if ((await VideoEncoder.isConfigSupported(c)).supported) { vcfg = c; break; } } catch (e) {}
     }
     if (vcfg) break;

@@ -486,6 +486,8 @@
       <div class="row"><span>카메라</span><select id="selCam"></select><span></span></div>
       <div class="row"><span>마이크</span><select id="selMic"></select><span></span></div>
       <div class="row"><span>화질</span><select id="selQ"><option value="1080">1080p (1920×1080)</option><option value="720">720p (1280×720) — 느린 PC</option></select><span></span></div>
+      <div class="row"><span>용량</span><select id="selBr"><option value="high">고화질 (기본)</option><option value="mid">보통</option><option value="low">용량 아끼기</option><option value="min">최소 (OBS 1000Kbps 쯤)</option></select><span></span></div>
+      <div class="hint" id="brHint"></div>
       <div class="row"><span>안내선</span><select id="selGuide"><option value="">없음</option><option value="thirds">3분할</option><option value="sub">자막 자리</option><option value="both">둘 다</option></select><span></span></div>
       <div class="row"><span>원본도 저장</span><label><input type="checkbox" id="saveRaw"> 합성 전 카메라 화면도 같이</label><span></span></div>
       <div class="hint">원본도 저장하면 나중에 배경·위치를 다시 바꿔 만들 수 있어요. 파일이 두 배가 됩니다.</div>
@@ -634,7 +636,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.4';
+const VERSION = '0.13.5';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1421,7 +1423,7 @@ function meterLoop() {
 function applyQuality() {
   const q = $('selQ').value; LSset('q', q);
   [S.W, S.H] = q === '720' ? [1280, 720] : [1920, 1080];
-  $('out').width = S.W; $('out').height = S.H; S.outStream = null;
+  $('out').width = S.W; $('out').height = S.H; S.outStream = null; brHint();
 }
 
 // ======================= 합성 (WebGL2) =======================
@@ -1782,7 +1784,7 @@ function outStream() {
   return new MediaStream([...S.outStream.getVideoTracks(), ...a]);
 }
 function mkRec(stream) {
-  const rec = new MediaRecorder(stream, { mimeType: S.mime || undefined, videoBitsPerSecond: S.H >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: S.abr || 192_000 });
+  const rec = new MediaRecorder(stream, { mimeType: S.mime || undefined, videoBitsPerSecond: vbr(), audioBitsPerSecond: S.abr || 192_000 });
   const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.start(1000); return { rec, chunks };
 }
@@ -2192,7 +2194,8 @@ $('selQ').onchange = () => { if (S.state === 'rec') return; applyQuality(); open
 $('selAbr').onchange = () => { applyMicFx(); saveMicFx(); }; $('micMon').onchange = applyMicFx;
 $('mfRec').onclick = mfTest; $('mfAutoBtn').onclick = mfAuto;
 document.querySelectorAll('.mfPresets button').forEach(b => b.onclick = () => usePreset(b.dataset.p));
-$('saveRaw').onchange = () => LSset('raw', $('saveRaw').checked ? '1' : '');
+$('selBr').onchange = () => { LSset('br', $('selBr').value); brHint(); };
+$('saveRaw').onchange = () => { LSset('raw', $('saveRaw').checked ? '1' : ''); brHint(); };
 function setVoiceOnly(on) {
   if (S.state === 'rec') return toast('녹화 중에는 바꿀 수 없어요', true);
   S.voiceOnly = !!on; paintCamToggle(); LSset('voice', on ? '1' : '');
@@ -2221,7 +2224,14 @@ function resetPrompterSettings() {
   LSset('pcolors', ''); applySl(true); $('fs').value = 54; applyFs(); applyPrompter();
 }
 function resetMicSettings() { $('selAbr').value = '192000'; $('micMon').checked = false; usePreset('raw'); }
-function resetDevSettings() { if (S.state === 'rec') return; S.cd = 2; S.cdEach = false; LSset('cd', 2); LSset('cdEach', ''); paintCd(); $('selQ').value = '1080'; applyQuality(); openCam(); $('selGuide').value = ''; applyGuide(); $('saveRaw').checked = false; LSset('raw', ''); if (S.voiceOnly) setVoiceOnly(false); }
+// 녹화 용량(비트레이트) — OBS 의 '비디오 비트레이트'처럼. 낮출수록 파일이 작고 화질이 떨어짐. 소리는 그대로 192kbps
+const VBR = { high: [10_000_000, 6_000_000], mid: [5_000_000, 3_000_000], low: [2_500_000, 1_500_000], min: [1_000_000, 700_000] };
+function vbr() { const v = VBR[$('selBr').value] || VBR.high; return S.H >= 1080 ? v[0] : v[1]; }
+function brHint() {
+  const b = vbr(), mb = (b + 192_000) / 8 / 1e6 * 60;
+  $('brHint').innerHTML = `녹화 ${(b / 1e6).toFixed(1)}Mbps · 1분에 약 <b>${Math.round(mb)}MB</b>, 1시간에 약 <b>${(mb * 60 / 1000).toFixed(1)}GB</b>${$('saveRaw').checked ? ' (원본도 저장이면 두 배)' : ''}. 낮출수록 용량이 줄고 화질이 떨어져요. 소리는 그대로예요. 영상 내보내기도 이 용량을 넘지 않게 만들어요.`;
+}
+function resetDevSettings() { if (S.state === 'rec') return; $('selBr').value = 'high'; LSset('br', ''); S.cd = 2; S.cdEach = false; LSset('cd', 2); LSset('cdEach', ''); paintCd(); $('selQ').value = '1080'; applyQuality(); openCam(); $('selGuide').value = ''; applyGuide(); $('saveRaw').checked = false; LSset('raw', ''); if (S.voiceOnly) setVoiceOnly(false); }
 $('resetPrompter').onclick = () => { resetPrompterSettings(); toast('프롬프터 설정을 처음 상태로 돌렸어요'); };
 $('resetMic').onclick = () => { resetMicSettings(); };
 $('resetDev').onclick = () => { resetDevSettings(); toast('장치·녹화 설정을 처음 상태로 돌렸어요'); };
@@ -2491,6 +2501,7 @@ function checkSupport() {
   }
   buildMicUI(); applyMicFx(); mfLiveLoop();
   $('saveRaw').checked = LS('raw') === '1';
+  $('selBr').value = VBR[LS('br')] ? LS('br') : 'high'; brHint();
   S.voiceOnly = LS('voice') === '1'; paintCamToggle(); paintCd();
   $('selQ').value = LS('q') || (OPFS ? '720' : '1080'); applyQuality();
   if (OPFS && navigator.wakeLock) {   // 폰: 녹화하는 동안 화면이 꺼지지 않게
