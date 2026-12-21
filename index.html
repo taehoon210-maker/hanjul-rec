@@ -73,6 +73,7 @@
   .offscreen { position:fixed; left:-20px; top:-20px; width:4px; height:4px; opacity:0; pointer-events:none; }
   #camerr { position:absolute; inset:0; display:none; flex-direction:column; gap:10px; align-items:center; justify-content:center; background:rgba(0,0,0,.82); color:#fbb; font-size:14px; text-align:center; padding:16px; line-height:1.5; }
   #camerr.open { display:flex; }
+  #camPickRow { display:none; color:#e5e7eb; font-weight:700; } #camPickRow.on { display:block; } #camPick { margin-left:6px; font-size:14px; max-width:260px; }
   #recdot { position:absolute; right:8px; top:6px; font-size:14px; font-weight:bold; color:#fff; background:var(--rec); padding:2px 8px; border-radius:4px; display:none; pointer-events:none; }
   #stage.rec #recdot { display:block; }
   #meter { height:14px; background:#222; border-radius:7px; overflow:hidden; position:relative; }
@@ -423,7 +424,7 @@
       <div class="guide" id="g-sub"></div>
       <div id="camtag">카메라 준비 중</div>
       <div id="recdot">● REC <span id="rectime">0.0</span>초</div>
-      <div id="camerr"><span id="camerrMsg"></span><button class="primary" id="camRetry">카메라 다시 켜기</button><button id="camVoice">🎙 캠 없이 목소리만 녹음하기</button></div>
+      <div id="camerr"><span id="camerrMsg"></span><label id="camPickRow">카메라 <select id="camPick"></select></label><button class="primary" id="camRetry">카메라 다시 켜기</button><button id="camVoice">🎙 캠 없이 목소리만 녹음하기</button></div>
       <div id="voiceTag">🎙 목소리만 녹음<small>화면엔 장면 배경만 담겨요</small></div>
       <div id="cdBox"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="ring" cx="60" cy="60" r="52"/></svg><span id="cdNum">2</span></div>
       <div id="stageTR">
@@ -633,7 +634,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.13.3';
+const VERSION = '0.13.4';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -1092,7 +1093,21 @@ async function openCam() {
   try {
     try { S.cam = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: id ? { exact: id } : undefined }, want) }); }
     catch (e) { if (id && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) S.cam = await navigator.mediaDevices.getUserMedia({ video: want }); else throw e; }
-  } catch (e) { camFail(e); return; }
+  } catch (e) {
+    // 고른 카메라가 막혔으면(다른 프로그램이 쓰는 중 등) 연결된 다른 카메라를 차례로 시도
+    let ok = false;
+    if (e.name === 'NotReadableError' || e.name === 'AbortError') {
+      const others = [...$('selCam').options].map(o => o.value).filter(v => v && v !== id);
+      for (const v of others) {
+        try { S.cam = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: { exact: v } }, want) }); ok = true;
+          const name = [...$('selCam').options].find(o => o.value === v).textContent;
+          $('selCam').value = v; LSset('cam', v);
+          toast('📷 고른 카메라가 다른 곳에서 쓰이고 있어서 「' + name + '」로 바꿨어요');
+          break; } catch (e2) {}
+      }
+    }
+    if (!ok) { camFail(e); return; }
+  }
   $('camerr').classList.remove('open');
   S.cam.getVideoTracks()[0].onended = () => camFail({ name: 'Ended' });
   const cv = $('camvid'); cv.srcObject = S.cam; cv.play().catch(() => {});
@@ -1102,11 +1117,15 @@ async function openCam() {
 function camFail(e) {
   const why = {
     NotAllowedError: '카메라 사용이 막혀 있어요. ① 주소창 왼쪽 자물쇠(또는 카메라 아이콘) → 카메라 「허용」 ② 윈도우라면 시작 → 설정 → 개인정보 및 보안 → 카메라 → 「카메라 액세스」와 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기. 그다음 「카메라 다시 켜기」.',
-    NotReadableError: '카메라를 열 수 없어요. ① 이 앱이 열린 다른 탭이나 OBS·줌·카카오톡·카메라 앱을 닫기 ② 윈도우 설정 → 개인정보 및 보안 → 카메라 → 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기 ③ 노트북 카메라 가림막·카메라 끄기 키(F키) 확인. 그다음 「카메라 다시 켜기」.',
+    NotReadableError: '카메라를 다른 곳에서 쓰고 있어서 열 수 없어요. ① 카메라가 여러 대면 아래에서 다른 카메라 고르기 ② 이 앱이 열린 다른 탭이나 OBS·줌·카카오톡·디스코드·카메라 앱, 윈도우 설정의 카메라 화면을 닫기 ③ 윈도우 설정 → 개인정보 및 보안 → 카메라 → 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기 ④ 노트북 카메라 가림막·카메라 끄기 키(F키) 확인. 그다음 「카메라 다시 켜기」.',
     NotFoundError: '연결된 카메라를 찾지 못했어요. 웹캠 선을 확인하세요.',
     Ended: '카메라 연결이 끊겼어요. 선을 확인하고 「카메라 다시 켜기」를 누르세요.',
   }[e.name] || ('카메라를 열 수 없어요 (' + e.name + (e.message ? ': ' + e.message : '') + ')');
   $('camerrMsg').textContent = why; $('camerr').classList.add('open');
+  // 카메라가 둘 이상이면 이 자리에서 바로 고를 수 있게
+  const sc = $('selCam'), cp = $('camPick');
+  cp.innerHTML = sc.innerHTML; cp.value = sc.value;
+  $('camPickRow').classList.toggle('on', sc.options.length > 1);
   $('camtag').textContent = '카메라 없음';
 }
 // ======================= 마이크 소리 (OBS 필터처럼) =======================
@@ -2186,6 +2205,7 @@ $('selCd').onchange = e => { S.cd = +e.target.value; LSset('cd', S.cd); paintCd(
 $('cdEach').onchange = e => { S.cdEach = e.target.checked; LSset('cdEach', S.cdEach ? '1' : ''); e.target.blur(); toast(S.cdEach ? '줄이 넘어갈 때마다 세요' : '녹화를 시작할 때만 세요'); };
 $('camToggle').onclick = () => setVoiceOnly(!S.voiceOnly);
 $('camVoice').onclick = () => setVoiceOnly(true);
+$('camPick').onchange = e => { $('selCam').value = e.target.value; LSset('cam', e.target.value); openCam(); };
 $('selGuide').onchange = applyGuide; $('fs').oninput = applyFs;
 $('playClose').onclick = closePlay; $('playUse').onclick = usePlay; $('playRedo').onclick = redoPlay; $('playAgain').onclick = () => { const v = $('playVid'); v.currentTime = 0; v.play(); };
 $('fsDn').onclick = () => { $('fs').value = +$('fs').value - 4; applyFs(); };
