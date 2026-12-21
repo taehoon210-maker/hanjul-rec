@@ -1,0 +1,27 @@
+한줄녹화에 같이 넣은 글꼴 (한글·영문·기호만 남기고 한자는 뺀 판)
+모두 SIL Open Font License 1.1 — 프로그램에 넣어 무료로 다시 나눠 줄 수 있고, 글꼴만 따로 팔 수는 없습니다.
+전문: https://openfontlicense.org
+
+■ Pretendard-Medium.woff  ←  Pretendard_Medium.otf
+  이름: Pretendard Medium
+  저작권: Copyright © 2022 Kil Hyung-jin
+  라이선스: This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: http://scripts.sil.org/OFL
+  주소: http://scripts.sil.org/OFL
+
+■ NanumGothic.woff  ←  NanumGothic.ttf
+  이름: NanumGothic
+  저작권: Copyright © 2011 NHN Corporation. All rights reserved. Font designed by Sandoll Communications Inc.
+  라이선스: SIL Open Font License 1.1 (네이버 나눔글꼴 — 파일 안 옛 표기는 'NHN Corporation')
+  주소: https://hangeul.naver.com/font
+
+■ NotoSansKR.woff  ←  NotoSansKR-VF.ttf
+  이름: Noto Sans KR
+  저작권: © 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
+  라이선스: This Font Software is licensed under the SIL Open Font License, Version 1.1. This Font Software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the SIL Open Font License for the specific language, permissions and limitations governing your use of this Font Software.
+  주소: http://scripts.sil.org/OFL
+
+■ NotoSerifKR.woff  ←  NotoSerifKR-VF.ttf
+  이름: Noto Serif KR
+  저작권: © 2017-2023 Adobe (http://www.adobe.com/).
+  라이선스: This Font Software is licensed under the SIL Open Font License, Version 1.1. This Font Software is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the SIL Open Font License for the specific language, permissions and limitations governing your use of this Font Software.
+  주소: http://scripts.sil.org/OFL

@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한줄녹화</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="한줄녹화">
+<meta name="theme-color" content="#111111">
+<script>
+// 오류가 나면 화면 아래에 빨간 줄로 띄움 — 배포받은 분이 캡처해서 보낼 수 있게
+(function () {
+  var q = [], seen = {};
+  function show(msg) {
+    if (seen[msg]) return; seen[msg] = 1;
+    if (!document.body) { q.push(msg); return; }
+    var b = document.getElementById('errBar');
+    if (!b) {
+      b = document.createElement('div'); b.id = 'errBar';
+      b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;background:#7f1d1d;color:#fff;font:14px/1.5 sans-serif;padding:10px 60px 10px 14px;max-height:35vh;overflow:auto;white-space:pre-wrap';
+      b.innerHTML = '<b>⚠ 오류가 났어요 — 이 화면을 캡처해서 보내 주세요</b><button style="position:absolute;right:10px;top:6px;font-size:16px;background:#0003;border:0;color:#fff;cursor:pointer;padding:4px 10px;border-radius:6px" onclick="this.parentNode.remove()">✕ 닫기</button>';
+      document.body.appendChild(b);
+    }
+    var d = document.createElement('div'); var v = document.getElementById('ver'); d.textContent = (v ? v.textContent + ' · ' : '') + msg; b.appendChild(d);
+  }
+  window.hjErr = show;
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window && t.tagName) { if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') show('파일을 못 불러왔어요: ' + (t.src || t.href)); return; }
+    if (/ResizeObserver/.test(e.message || '')) return;
+    show((e.message || '오류') + (e.filename ? '  [' + e.filename.split('/').pop() + ' ' + e.lineno + '줄]' : ''));
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    var r = e.reason; if (r && r.name === 'AbortError') return;
+    show('(작업 중) ' + (r && r.name ? r.name + ': ' + r.message : String(r)));
+  });
+  document.addEventListener('DOMContentLoaded', function () { q.splice(0).forEach(show); });
+})();
+</script>
+<style>
+  :root { --bg:#111; --panel:#1b1b1b; --line:#2a2a2a; --txt:#eee; --dim:#777; --rec:#e53935; --ok:#43a047; --cue:#ffb300; --acc:#4f8cff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--txt); font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  body { display:grid; grid-template-rows:auto 1fr; }
+  header { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:8px 12px; background:var(--panel); border-bottom:1px solid var(--line); font-size:14px; }
+  header label { display:flex; gap:6px; align-items:center; color:#bbb; }
+  header .sp { flex:1; }
+  #folder { color:#9ab; font-size:13px; cursor:pointer; text-decoration:underline dotted; }
+  select, input, button, textarea { background:#222; color:var(--txt); border:1px solid #444; border-radius:6px; padding:5px 8px; font-size:14px; font-family:inherit; }
+  input[type=range] { padding:0; }
+  input[type=color] { padding:0 2px; width:44px; height:28px; }
+  button { cursor:pointer; } button:hover { border-color:#888; }
+  button.on, button.primary { background:var(--acc); border-color:var(--acc); }
+  button.big { font-size:17px; padding:10px 22px; }
+  main { display:grid; grid-template-columns:minmax(380px,36%) 1fr; min-height:0; position:relative; }
+  #left { display:grid; grid-template-rows:auto auto auto auto auto 1fr; gap:8px; padding:10px; border-right:1px solid var(--line); min-height:0; }
+  #stage { position:relative; background:#000; aspect-ratio:16/9; border:3px solid #333; border-radius:6px; overflow:hidden; }
+  #stage.rec { border-color:var(--rec); }
+  #stage.pick { cursor:crosshair; }
+  #stage.drag { cursor:move; }
+  #out { width:100%; height:100%; display:block; }
+  .guide { position:absolute; inset:0; pointer-events:none; display:none; }
+  .guide.on { display:block; }
+  #g-thirds { background:
+      linear-gradient(to right, transparent calc(33.33% - 1px), rgba(255,255,255,.45) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,.45) calc(66.66% - 1px) 66.66%, transparent 66.66%),
+      linear-gradient(to bottom, transparent calc(33.33% - 1px), rgba(255,255,255,.45) calc(33.33% - 1px) 33.33%, transparent 33.33% calc(66.66% - 1px), rgba(255,255,255,.45) calc(66.66% - 1px) 66.66%, transparent 66.66%); }
+  #g-sub::after { content:"자막 자리"; position:absolute; left:0; right:0; bottom:0; height:30%; background:rgba(255,255,255,.18); border-top:2px dashed rgba(255,255,255,.6); color:#fff; font-size:12px; display:flex; align-items:center; justify-content:center; }
+  #camtag { position:absolute; left:6px; top:6px; font-size:12px; background:rgba(0,0,0,.6); padding:2px 6px; border-radius:4px; pointer-events:none; }
+  .offscreen { position:fixed; left:-20px; top:-20px; width:4px; height:4px; opacity:0; pointer-events:none; }
+  #camerr { position:absolute; inset:0; display:none; flex-direction:column; gap:10px; align-items:center; justify-content:center; background:rgba(0,0,0,.82); color:#fbb; font-size:14px; text-align:center; padding:16px; line-height:1.5; }
+  #camerr.open { display:flex; }
+  #recdot { position:absolute; right:8px; top:6px; font-size:14px; font-weight:bold; color:#fff; background:var(--rec); padding:2px 8px; border-radius:4px; display:none; pointer-events:none; }
+  #stage.rec #recdot { display:block; }
+  #meter { height:14px; background:#222; border-radius:7px; overflow:hidden; position:relative; }
+  #meterbar { height:100%; width:0; background:var(--ok); }
+  #meterdb { position:absolute; right:6px; top:-1px; font-size:11px; color:#ddd; }
+  #list { overflow:auto; background:var(--panel); border-radius:6px; font-size:13px; min-height:0; }
+  #list div { padding:4px 8px; border-bottom:1px solid #222; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #list div.sec { color:var(--cue); cursor:default; font-weight:bold; background:#181818; }
+  #list div.cur { background:#30343a; }
+  #list div .tk { display:inline-block; min-width:34px; color:var(--dim); }
+  #list div.done .tk { color:var(--ok); cursor:pointer; border-radius:6px; padding:0 4px; margin-left:-4px; }
+  #list div.done .tk:hover { background:#0c4a6e; color:#e0f2fe; }
+  #list div.done .tk:hover::after { content:' 🔊'; }
+  #prompter { display:flex; flex-direction:column; justify-content:center; padding:30px 50px; min-height:0; overflow:hidden; }
+  #sec { color:var(--cue); font-size:20px; margin-bottom:8px; }
+  .pl { color:#555; line-height:1.45; margin:6px 0; }
+  #prev { font-size:calc(var(--fs) * .5); }
+  #note { color:#ffd54f; font-size:calc(var(--fs) * .45); min-height:1em; margin-top:18px; }
+  #cur { font-size:var(--fs); line-height:1.45; color:#fff; font-weight:bold; padding:14px 20px; border-left:8px solid #444; border-radius:4px; background:#181818; word-break:keep-all; }
+  #cur.rec { border-left-color:var(--rec); }
+  #cur.cue { color:var(--cue); }
+  #next1 { font-size:calc(var(--fs) * .62); color:#8a8a8a; margin-top:18px; word-break:keep-all; }
+  #next2 { font-size:calc(var(--fs) * .5); word-break:keep-all; }
+  #info { color:var(--dim); font-size:15px; margin-top:22px; }
+  #prompter > * { flex-shrink:0; }
+  .pl { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; } #prev, #next2 { -webkit-line-clamp:1; }
+  #prompter.mirror #cur, #prompter.mirror .pl, #prompter.mirror #note { transform:scaleX(-1); }
+  #prompter { --lh:1.45; } #cur, .pl { line-height:var(--lh); }
+  /* 낭독 표시 색 (컬러 텔레프롬프터 기호와 같음) — 검은 바탕 */
+  .s1w { color:#ff6b6b; font-weight:900; } .s1 { color:#ff6b6b; font-weight:900; font-size:1.18em; line-height:1; }
+  .s2w { color:#5fb0ff; font-weight:900; } .s2 { color:#5fb0ff; font-weight:900; font-size:1.14em; line-height:1; }
+  .tie { text-decoration:underline; text-decoration-color:#ff922b; text-decoration-thickness:.09em; text-underline-offset:.18em; }
+  .slow { background:#2d4a12; color:#d8f5a2; border-radius:.12em; padding:0 .12em; }
+  .pz, .pause { color:#51cf66; font-weight:900; } .pz { font-size:1.2em; line-height:1; }
+  .fl { color:#b197fc; font-weight:900; font-size:1.2em; line-height:1; }
+  .sl { color:#ff6b6b; font-weight:900; }
+  .up { color:#ff6b6b; font-weight:900; font-size:1.2em; line-height:1; } .dn { color:#5fb0ff; font-weight:900; font-size:1.2em; line-height:1; }
+  .fast { background:#163a5c; border-radius:.12em; padding:0 .12em; } .fm { color:#ff922b; font-weight:900; font-size:1.2em; line-height:1; }
+  .dir { color:#8d949b; font-size:.8em; font-weight:600; }
+  .mood { display:inline-block; color:#66d9e8; border:2px solid #0b7285; border-radius:999px; padding:0 .6em; font-size:.6em; font-weight:700; }
+  .arrow { color:#ffd43b; } .lv { color:#ffa94d; }
+  .pl .s1w,.pl .s2w,.pl .s1,.pl .s2,.pl .up,.pl .dn,.pl .sl { color:inherit; font-size:inherit; }
+  /* 흰 바탕 */
+  #prompter.light { background:#fff; }
+  #prompter.light #cur { background:#f3f5f8; color:#1a1a1a; border-left-color:#c9ced6; }
+  #prompter.light #cur.rec { border-left-color:var(--rec); } #prompter.light #cur.cue { color:#e8590c; }
+  #prompter.light .pl { color:#a3a8b0; } #prompter.light #next1 { color:#868e96; } #prompter.light #info { color:#888; }
+  #prompter.light #note { color:#b26a00; } #prompter.light #sec { color:#e8590c; }
+  #prompter.light .s1w,#prompter.light .s1,#prompter.light .sl,#prompter.light .up { color:#e03131; }
+  #prompter.light .s2w,#prompter.light .s2,#prompter.light .dn { color:#1c7ed6; }
+  #prompter.light .tie { text-decoration-color:#f76707; } #prompter.light .slow { background:#d8f5a2; color:#2b5a0e; }
+  #prompter.light .pz,#prompter.light .pause { color:#2f9e44; } #prompter.light .fl { color:#7048e8; }
+  #prompter.light .fast { background:#d0ebff; } #prompter.light .fm { color:#f76707; } #prompter.light .dir { color:#868e96; }
+  #prompter.light .lv { color:#e8590c; } #prompter.light .mood { color:#0b7285; background:#e3fafc; border-color:#99e9f2; } #prompter.light .arrow { color:#f08c00; }
+  #prompter.light .pl .s1w,#prompter.light .pl .s2w,#prompter.light .pl .s1,#prompter.light .pl .s2 { color:inherit; }
+  #panel { position:absolute; top:0; right:0; bottom:0; width:440px; background:#181818; border-left:1px solid #333; overflow:auto; padding:10px 14px 30px; display:none; z-index:5; font-size:13px; }
+  #panel.open { display:block; }
+  #panel h3 { margin:6px 0 10px; font-size:15px; }
+  #panel details { border:1px solid #2c2c2c; border-radius:6px; margin-bottom:8px; background:#1d1d1d; }
+  #panel summary { padding:7px 10px; cursor:pointer; font-weight:bold; color:#ddd; }
+  #panel .row { display:grid; grid-template-columns:110px 1fr 56px; gap:8px; align-items:center; padding:4px 10px; }
+  #panel .row .v { color:#aaa; text-align:right; font-variant-numeric:tabular-nums; }
+  .btns { display:flex; gap:6px; flex-wrap:wrap; padding:6px 10px 10px; }
+  .hint { color:#888; padding:2px 10px 8px; line-height:1.5; }
+  footer { padding:6px 12px; background:var(--panel); border-top:1px solid var(--line); font-size:13px; color:#aaa; display:flex; gap:18px; flex-wrap:wrap; }
+  kbd { background:#333; border:1px solid #555; border-bottom-width:2px; border-radius:4px; padding:0 6px; color:#fff; font-family:inherit; }
+  #toast { position:fixed; right:16px; bottom:46px; background:#333; padding:8px 14px; border-radius:6px; display:none; font-size:14px; z-index:30; max-width:60vw; }
+  #toast.err { background:#8e1d1d; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.72); display:none; align-items:center; justify-content:center; z-index:20; }
+  .modal.open { display:flex; }
+  .modal .box { background:#1c1c1c; border:1px solid #3a3a3a; border-radius:10px; padding:24px 28px; width:min(720px,92vw); max-height:88vh; overflow:auto; line-height:1.65; font-size:15px; }
+  .modal h2 { margin:0 0 12px; }
+  .modal pre { background:#111; padding:10px 14px; border-radius:6px; white-space:pre-wrap; font-size:14px; }
+  .modal textarea { width:100%; height:44vh; }
+  #banner { display:none; background:#5a3d00; color:#ffe0a0; padding:8px 14px; font-size:14px; gap:10px; align-items:center; grid-column:1/-1; }
+  #banner.open { display:flex; }
+
+  /* ===== 깔끔한 화면 (v0.6) ===== */
+  :root { --bg:#0e1014; --panel:#15181e; --panel2:#1b1f27; --line:#252a33; --txt:#e8eaed; --dim:#8a919c; --acc:#3b82f6; --rec:#ef4444; --ok:#22c55e; }
+  body { font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif; }
+  select, input, button, textarea { background:var(--panel2); border:1px solid #2e3440; border-radius:8px; padding:7px 10px; color:var(--txt); }
+  button { transition:background .15s, border-color .15s; } button:hover { border-color:#4b5563; background:#222834; }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; font-weight:700; } button.primary:hover { background:#2563eb; }
+  button.ghost { background:transparent; border-color:transparent; color:#c8ccd2; } button.ghost:hover { background:#1f242d; border-color:#2e3440; }
+  button.ghost.on { background:#1f2a3d; color:#fff; border-color:#2f4a7a; }
+  button.round { width:34px; padding:7px 0; border-radius:50%; border-color:#2e3440; }
+  header { gap:10px; padding:10px 16px; background:var(--panel); border-bottom:1px solid var(--line); }
+  header .brand { display:flex; align-items:center; gap:8px; margin-right:6px; font-size:16px; }
+  header .logo { width:12px; height:12px; border-radius:50%; background:var(--rec); box-shadow:0 0 0 4px rgba(239,68,68,.18); }
+  #selScript { min-width:260px; max-width:34vw; font-weight:700; font-size:16px; padding:9px 12px; }
+  #btnPanel { font-size:16px; font-weight:700; padding:8px 16px; border-radius:10px; background:#1f2937; border-color:#4b5563; color:#fff; display:inline-flex; align-items:center; gap:7px; }
+  #btnPanel .gear { font-size:20px; line-height:1; }
+  #btnPanel:hover, #btnPanel.on { background:#374151; border-color:#9ca3af; }
+  #btnHelp { width:42px; height:42px; padding:0; border-radius:50%; font-size:20px; font-weight:800; background:#1e3a8a; border-color:#3b82f6; color:#fff; }
+  #btnHelp:hover { background:#2563eb; }
+  #btnAdd { font-size:16px; font-weight:700; padding:9px 16px; background:#15803d; border-color:#16a34a; color:#fff; border-radius:10px; }
+  #btnAdd:hover { background:#16a34a; }
+  .groupField { display:flex; align-items:center; gap:8px; font-size:15px !important; font-weight:700; color:#fbbf24 !important; background:#2a2110; border:1px solid #a16207; border-radius:10px; padding:3px 4px 3px 12px; }
+  #selGroup { font-size:16px; font-weight:700; padding:7px 10px; background:#1a1408; border-color:#a16207; color:#fde68a; border-radius:8px; }
+  header .field { color:var(--dim); font-size:13px; }
+  .menuwrap { position:relative; }
+  .menu { position:absolute; top:calc(100% + 6px); left:0; z-index:40; background:var(--panel2); border:1px solid #2e3440; border-radius:12px; padding:6px; min-width:300px; box-shadow:0 12px 32px rgba(0,0,0,.5); display:none; }
+  .menu.open { display:block; }
+  .menu button { display:block; width:100%; text-align:left; background:transparent; border:0; border-radius:8px; padding:10px 12px; }
+  .menu button:hover { background:#252b36; }
+  .menu small { display:block; color:var(--dim); font-size:12px; margin-top:2px; }
+  main { grid-template-columns:minmax(360px,34%) 1fr; }
+  #left { gap:10px; padding:14px; background:var(--bg); }
+  #stage { border:2px solid #232832; border-radius:12px; }
+  #stage.rec { border-color:var(--rec); box-shadow:0 0 0 3px rgba(239,68,68,.25); }
+  #meter { height:6px; border-radius:3px; background:#1d222b; overflow:visible; }
+  #meterbar { border-radius:3px; }
+  #meterdb { top:8px; right:0; font-size:11px; color:var(--dim); }
+  .sceneBar { display:flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; margin-top:6px; }
+  .sceneBar select { flex:1; }
+  #listWrap { display:flex; flex-direction:column; min-height:0; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  #prog { padding:10px 12px 8px; font-size:13px; color:#c8ccd2; border-bottom:1px solid var(--line); }
+  #progBar { height:4px; background:#232832; border-radius:2px; margin-top:6px; overflow:hidden; } #progFill { display:block; height:100%; width:0; background:var(--ok); transition:width .3s; }
+  #list { flex:1; background:transparent; border-radius:0; }
+  #list div { border-bottom:1px solid #1c2028; padding:6px 10px; color:#aab0b9; }
+  #list div.sec { background:#12151a; color:#f59e0b; }
+  #list div.cur { background:#1f2a3d; color:#fff; }
+  #prompter { position:relative; padding:12px 56px 30px; justify-content:safe center; } #prompter > #info { margin-bottom:auto; }
+  /* 줄이 천 개 넘어도 화면 다시 그리기가 느려지지 않게: 안 보이는 목록 줄은 배치 계산을 건너뜀 */
+  #list { contain:strict; } #list > div { content-visibility:auto; contain-intrinsic-size:auto 32px; }
+  #prompter { contain:strict; } #left { contain:layout paint; }
+  #fsCtl > * { flex:none; white-space:nowrap; }
+  #fsCtl { flex:none; align-self:flex-end; margin-bottom:auto; display:flex; align-items:center; gap:8px; padding:6px 8px 6px 14px; background:#1b2130; border:1px solid #33405a; border-radius:12px; z-index:2; }
+  #fsCtl .fsLbl { font-size:14px; font-weight:700; color:#cbd5e1; }
+  #fsCtl input { width:130px; accent-color:#3b82f6; }
+  #fsCtl button { padding:6px 12px; font-size:16px; font-weight:800; border-radius:8px; background:#253049; border-color:#3b4b6b; color:#fff; }
+  #fsCtl button:hover { background:#2563eb; } #fsCtl button:active { transform:scale(.93); background:#3b82f6; }
+  #fsVal { min-width:44px; text-align:center; font-size:18px; color:#fbbf24; background:#111622; border-radius:8px; padding:4px 6px; }
+  #fsVal::after { content:'px'; font-size:11px; color:#94a3b8; margin-left:2px; font-weight:normal; }
+  #cur { border-radius:12px; border-left-width:6px; }
+  #info { font-size:14px; }
+  #keys { display:grid; grid-template-columns:repeat(6,1fr); gap:8px; margin-top:4px; }
+  .kb { grid-column:span 2; display:flex; align-items:center; justify-content:center; gap:8px; padding:10px 8px; font-size:14px; border-radius:10px; white-space:nowrap; }
+  .kb.w3 { grid-column:span 3; } .kb.go { grid-column:1 / -1; }
+  #btnMake { width:100%; padding:12px; font-size:16px; font-weight:700; border-radius:10px; background:#1e3a8a; border-color:#2f4fb0; color:#fff; display:flex; align-items:center; justify-content:center; gap:10px; }
+  #btnMake:hover { background:#2563eb; } #btnMake small { font-weight:normal; font-size:12px; color:#bcd0ff; }
+  /* 누른 버튼이 눈에 보이게: 마우스로 누를 때(:active)와 키·리모컨으로 눌렀을 때(.flash) */
+  .kb, #btnMake { transition:transform .08s, background .15s, box-shadow .15s, filter .15s; }
+  .kb:active, .kb.flash, #btnMake:active { transform:scale(.95); }
+  .kb.flash:not(.go), .kb:not(.go):active { filter:brightness(1.6); border-color:#fff; box-shadow:0 0 0 2px #fff inset, 0 0 16px rgba(255,255,255,.35); }
+  /* 버튼마다 색: 다시 읽기 주황 · 앞 줄 보라 · 건너뛰기 청록 · 듣기 하늘 · 끝내기 초록 · 멈춤 회색+빨강 글씨 */
+  .kb.c-nav    { background:#1f2937; border-color:#475569; color:#e5e7eb; }
+  .kb.c-retry  { background:#7c2d12; border-color:#ea580c; color:#fed7aa; }
+  .kb.c-prev   { background:#3b0764; border-color:#9333ea; color:#e9d5ff; }
+  .kb.c-skip   { background:#134e4a; border-color:#14b8a6; color:#ccfbf1; }
+  .kb.c-listen { background:#0c4a6e; border-color:#0ea5e9; color:#e0f2fe; }
+  .kb.c-save   { background:#14532d; border-color:#22c55e; color:#dcfce7; }
+  .kb.c-quit   { background:#1f1f23; border-color:#7f1d1d; color:#fca5a5; }
+  .kb[class*=" c-"]:hover { filter:brightness(1.25); }
+  .kb[class*=" c-"] kbd { background:rgba(0,0,0,.35); border-color:rgba(255,255,255,.25); color:inherit; }
+  /* 왼쪽 칸이 좁으면 단축키 꼬리표를 숨겨 글자가 안 잘리게 */
+  #keys { container-type:inline-size; }
+  @container (max-width:430px) { .kb kbd { display:none; } .kb { padding:10px 4px; font-size:13.5px; } }
+  /* ---- 마이크 소리 (필터) ---- */
+  .mfAuto { margin:4px 10px 10px; padding:12px; border-radius:12px; background:linear-gradient(135deg,#1e1b4b,#0c4a6e); border:1px solid #6366f1; }
+  #mfAutoBtn { width:100%; padding:12px; font-size:16px; font-weight:800; border-radius:10px; background:#6366f1; border-color:#a5b4fc; color:#fff; }
+  #mfAutoBtn:hover { background:#4f46e5; } #mfAutoBtn.on { background:#ef4444; border-color:#fecaca; }
+  #mfAutoMsg { font-size:13px; color:#c7d2fe; margin-top:8px; line-height:1.55; } #mfAutoMsg .say { display:block; margin-top:6px; font-size:17px; color:#fff; font-weight:700; }
+  #mfMicName { font-size:12px; color:#fde68a; margin-top:4px; }
+  #mfAutoRes { font-size:13px; color:#e0e7ff; margin-top:6px; line-height:1.6; } #mfAutoRes .warn { color:#fca5a5; }
+  .mfPresets { display:flex; flex-wrap:wrap; gap:6px; align-items:center; padding:6px 10px 10px; }
+  .mfPresets span { font-size:13px; color:var(--dim); margin-right:2px; }
+  .mfPresets button { padding:6px 10px; font-size:13px; border-radius:8px; background:#1f2937; border-color:#475569; }
+  .mfPresets button:hover { background:#0c4a6e; border-color:#0ea5e9; }
+  .mfLive { display:grid; grid-template-columns:40px 1fr 44px auto; gap:8px; align-items:center; padding:2px 10px 10px; font-size:13px; }
+  .mfBar { position:relative; height:12px; background:#0e1014; border-radius:6px; overflow:hidden; }
+  .mfBar i { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg,#16a34a,#facc15 75%,#ef4444); }
+  .mfBar b { position:absolute; top:-2px; bottom:-2px; width:2px; background:#38bdf8; display:none; }
+  .mfGate { font-size:12px; padding:2px 8px; border-radius:20px; background:#1f2937; color:var(--dim); white-space:nowrap; }
+  .mfGate.open { background:#14532d; color:#bbf7d0; } .mfGate.shut { background:#3f1d1d; color:#fecaca; }
+  .mfF { border:1px solid #2a3140; border-radius:10px; margin:0 10px 8px; background:#151a22; }
+  .mfF > label.mfH { display:flex; align-items:center; gap:8px; padding:8px 10px; font-weight:700; font-size:14px; cursor:pointer; }
+  .mfF > label.mfH small { font-weight:normal; color:var(--dim); font-size:12px; }
+  .mfF.off .row { opacity:.35; pointer-events:none; } .mfF.off > label.mfH { color:#9ca3af; }
+  .mfF .row { grid-template-columns:96px 1fr 64px !important; }
+  .mfTest { margin:4px 10px 10px; padding:10px; border:1px dashed #33405a; border-radius:10px; }
+  .mfTest #mfRec { background:#7f1d1d; border-color:#ef4444; color:#fff; font-weight:700; margin-right:8px; }
+  .mfTest #mfRec.on { background:#ef4444; }
+  .mfTest #mfRecMsg { font-size:13px; color:var(--dim); }
+  #mfPlay { margin-top:10px; display:grid; gap:8px; } #mfPlay label { font-size:13px; color:#cbd5e1; display:grid; gap:4px; } #mfPlay audio { width:100%; height:34px; }
+  /* ---- 프롬프터 색·글꼴 (사용자 설정) ---- */
+  .pColors { display:flex; gap:10px; flex-wrap:wrap; font-size:13px; } .pColors label { display:flex; align-items:center; gap:4px; }
+  .pColors input[type=color] { width:38px; height:28px; padding:0; border-radius:6px; cursor:pointer; }
+  #prompter.custom { background:var(--pbg); }
+  #prompter.custom #cur { background:var(--pcur); color:var(--ptxt); border-left-color:color-mix(in srgb, var(--ptxt) 25%, var(--pcur)); }
+  #prompter.custom #cur.rec { border-left-color:var(--rec); }
+  #prompter.custom .pl { color:color-mix(in srgb, var(--ptxt) var(--pdim, 60%), var(--pbg)); }
+  #prompter.custom #next1 { color:color-mix(in srgb, var(--ptxt) calc(var(--pdim, 60%) + 15%), var(--pbg)); }
+  #prompter.custom #info { color:color-mix(in srgb, var(--ptxt) 45%, var(--pbg)); }
+  #prompter #cur, #prompter .pl, #prompter #note, #prompter #sec { font-family:var(--pfont, inherit); }
+  #prompter #cur { font-weight:var(--pw, 700); }
+  /* ---- 설정 창: 크게, 닫기는 늘 위에 ---- */
+  #panel { width:520px; max-width:92vw; font-size:15px; padding-top:0 !important; }
+  #panelHead { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:8px; margin:0 -16px 10px; padding:12px 16px; background:var(--panel); border-bottom:1px solid var(--line); box-shadow:0 6px 12px rgba(0,0,0,.25); }
+  #panelHead b { font-size:18px; margin-right:auto; }
+  #panelHead button { font-size:15px; padding:8px 14px; border-radius:10px; }
+  #panelClose { background:#374151; border-color:#9ca3af; color:#fff; font-weight:800; } #panelClose:hover { background:#ef4444; border-color:#fca5a5; }
+  #resetAll { background:#1f2937; border-color:#4b5563; color:#e5e7eb; }
+  #panel h3 { font-size:17px; } #panel summary { font-size:16px; padding:13px 14px; }
+  #panel .row { grid-template-columns:130px 1fr 72px; padding:7px 12px; font-size:15px; }
+  #panel select, #panel input[type=text], #panel button { font-size:15px; padding:7px 10px; }
+  #panel input[type=range] { height:22px; } #panel input[type=checkbox] { width:18px; height:18px; }
+  #panel .hint { font-size:13.5px; } #panel .btns button { padding:8px 12px; }
+  .secReset { display:flex; justify-content:flex-end; padding:6px 12px 12px; }
+  .secReset button { background:#1f2937; border-color:#4b5563; color:#e5e7eb; border-radius:10px; }
+  /* 같이 넣은 글꼴 (fonts 폴더, SIL OFL) — 고를 때만 내려받음 */
+  @font-face { font-family:'HJ Pretendard'; src:url('fonts/Pretendard-Medium.woff') format('woff'); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:'HJ 나눔고딕'; src:url('fonts/NanumGothic.woff') format('woff'); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:'HJ 본고딕'; src:url('fonts/NotoSansKR.woff') format('woff'); font-weight:100 900; font-display:swap; }
+  @font-face { font-family:'HJ 본명조'; src:url('fonts/NotoSerifKR.woff') format('woff'); font-weight:100 900; font-display:swap; }
+  /* ---- 프롬프터 맨 위: 지금 몇 번째 줄인지 크게 ---- */
+  #pTop { flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:8px 12px; margin-bottom:auto; z-index:2; }
+  #pTop #fsCtl { align-self:center; margin:0 0 0 auto; }
+  #posBar { flex:1 1 200px; min-width:0; container-type:inline-size; display:flex; align-items:center; gap:14px; padding:8px 16px; background:#1b2130; border:1px solid #33405a; border-radius:12px; }
+  .pbNum { flex:none; display:flex; align-items:baseline; gap:4px; font-variant-numeric:tabular-nums; }
+  #pbCur { font-size:34px; font-weight:900; color:#fbbf24; line-height:1; }
+  #pbTot { font-size:17px; font-weight:700; color:#94a3b8; }
+  .pbMid { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+  #pbSec { font-size:19px; font-weight:800; color:#f8fafc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pbTrack { height:8px; background:#0e1320; border-radius:5px; overflow:hidden; } #pbFill { display:block; height:100%; width:0; background:linear-gradient(90deg,#f59e0b,#fbbf24); border-radius:5px; }
+  #pbTag { flex:none; font-size:15px; font-weight:800; padding:6px 10px; border-radius:8px; white-space:nowrap; }
+  #pbTag.new { background:#1e293b; color:#cbd5e1; } #pbTag.done { background:#14532d; color:#86efac; }
+  #prompter #sec, #prompter #info { display:none; }
+  /* 읽는 줄이 아래로 쏠리지 않게: 위 막대와 같은 높이의 빈칸을 아래에 두어 한가운데로 */
+  #prompter::after { content:''; flex:none; margin-top:auto; height:var(--ptopH, 64px); }
+  #prompter.noSl .sl { display:none; }
+  /* 창 머리(제목 + 닫기)는 내려도 늘 위에 */
+  .mHead { position:sticky; top:-24px; z-index:3; display:flex; align-items:center; gap:10px; margin:-24px -28px 12px; padding:14px 28px; background:var(--panel); border-bottom:1px solid #2a303b; box-shadow:0 6px 12px rgba(0,0,0,.25); }
+  .mHead h2 { margin:0; margin-right:auto; }
+  .mClose { font-size:16px; font-weight:800; padding:8px 16px; border-radius:10px; background:#374151; border:1px solid #9ca3af; color:#fff; cursor:pointer; } .mClose:hover { background:#ef4444; border-color:#fca5a5; }
+  #btnSl { flex:none; font-size:18px; font-weight:800; padding:10px 14px; border-radius:12px; border:2px solid #b91c1c; background:#2a1212; color:#fca5a5; cursor:pointer; white-space:nowrap; }
+  @container (max-width:470px) { #pbTag small { display:none; } #pbTag { font-size:14px; padding:5px 8px; } .pbNum #pbTot { font-size:14px; } }
+  @container (max-width:260px) { #pbSec { font-size:16px; } }
+  #pTop #fsCtl .fsLbl { display:none; } #pTop #fsCtl input { width:110px; }
+  #btnSl.off { border-color:#475569; background:#1b2130; color:#94a3b8; }
+  #pTop .groupField { flex:none; font-size:20px !important; font-weight:800; padding:6px 6px 6px 16px; border-width:2px; border-radius:12px; font-family:inherit; }
+  #pTop #selGroup { font-size:22px; font-weight:800; padding:8px 12px; border-width:2px; border-radius:10px; cursor:pointer; }
+  /* ---- 목소리만 녹음 ---- */
+  #voiceTag { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); display:none; flex-direction:column; align-items:center; gap:6px; padding:14px 20px; border-radius:14px; background:rgba(12,74,110,.82); border:2px solid #38bdf8; color:#e0f2fe; font-size:20px; font-weight:800; text-align:center; pointer-events:none; }
+  #voiceTag small { font-size:13px; font-weight:600; color:#bae6fd; }
+  #stage.voice #voiceTag { display:flex; } #stage.voice.rec #voiceTag { opacity:.55; }
+  #camToggle { position:absolute; right:8px; top:8px; z-index:4; font-size:14px; font-weight:800; padding:7px 12px; border-radius:10px; cursor:pointer; border:2px solid #94a3b8; background:rgba(15,23,42,.85); color:#f1f5f9; }
+  #camToggle:hover { background:#1e293b; } #camToggle.off { border-color:#38bdf8; background:rgba(12,74,110,.9); color:#e0f2fe; }
+  #stage.rec #camToggle { display:none; }
+  #camVoice { background:#0c4a6e; border-color:#0ea5e9; color:#e0f2fe; font-weight:700; }
+  /* ---- 내 파일 ---- */
+  #btnFiles { display:none; font-weight:700; }
+  body.opfs #btnFiles { display:inline-flex; }
+  .fSec { margin:14px 0 6px; font-weight:800; font-size:16px; color:#fbbf24; }
+  .fRow { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid #2a303b; border-radius:10px; margin:6px 0; background:#161a21; flex-wrap:wrap; }
+  .fRow .fn { flex:1 1 180px; min-width:0; word-break:break-all; } .fRow .fn small { display:block; color:#94a3b8; }
+  .fRow button { padding:7px 12px; font-size:14px; border-radius:8px; } .fRow .del { color:#fca5a5; }
+  /* ---- 폰 (세로·좁은 화면) ---- */
+  @media (max-width: 900px) {
+    html, body { height:auto; min-height:100%; }
+    body { display:block; }
+    header { gap:6px; padding:6px 8px; position:sticky; top:0; z-index:6; }
+    header .brand #ver { display:none; }
+    #selScript { flex:1 1 140px; min-width:0; }
+    #btnAdd, #btnFiles, #btnPanel { padding:7px 10px; font-size:14px; }
+    #btnHelp { width:34px; height:34px; font-size:18px; }
+    main { display:flex; flex-direction:column; }
+    #prompter { order:0; height:56svh; flex:none; padding:8px 10px 10px; contain:layout paint; }
+    #left { order:1; display:flex; flex-direction:column; border-right:none; padding:8px; contain:none; }
+    #keys { order:1; } #meter { order:2; } #stage { order:3; width:70%; align-self:center; } #btnMake { order:4; } .sceneBar { order:5; } #listWrap { order:6; height:50svh; }
+    .kb { font-size:16px; padding:14px 6px; }
+    #pTop { gap:6px; } #pTop .groupField { font-size:15px !important; padding:3px 4px 3px 10px; } #pTop #selGroup { font-size:16px; padding:6px 8px; }
+    #btnSl { font-size:14px; padding:8px 10px; } #posBar { flex-basis:100%; order:3; padding:6px 10px; gap:10px; } #pbCur { font-size:26px; } #pbSec { font-size:15px; }
+    #pTop #fsCtl { padding:4px 6px; } #pTop #fsCtl input { width:80px; } #fsVal { font-size:15px; min-width:36px; }
+    #cur { border-left-width:5px; padding:10px 12px; }
+    #panel { width:100vw; max-width:100vw; }
+    .modal .box { padding:16px 16px; } .mHead { margin:-16px -16px 10px; padding:10px 16px; top:-16px; }
+    #camToggle { font-size:12px; padding:5px 8px; }
+  }
+  #play video { width:100%; max-height:60vh; background:#000; border-radius:10px; }
+  #list .cov .tk { color:#5eead4; }
+  #list .cov { opacity:.85; }
+  #playTakes { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  #playTakes button { padding:9px 14px; font-size:15px; font-weight:700; border-radius:10px; background:#1f2937; border-color:#475569; color:#e5e7eb; }
+  #playTakes button.on { background:#0c4a6e; border-color:#38bdf8; color:#fff; box-shadow:0 0 0 2px #38bdf8 inset; }
+  #playTakes small { font-weight:normal; color:#86efac; margin-left:4px; }
+  #playUse { background:#15803d; border-color:#22c55e; color:#fff; font-weight:700; margin-right:auto; }
+  #play .btns { display:flex; gap:10px; justify-content:flex-end; padding-top:12px; }
+  .kb.go.flash, .kb.go:active { background:#dc2626; box-shadow:0 0 0 3px #fff inset, 0 0 20px rgba(239,68,68,.8); }
+  #btnMake:active { background:#2563eb; box-shadow:0 0 0 3px #fff inset; }
+  header button:active { transform:scale(.95); filter:brightness(1.3); }
+  #keys .hintTxt { grid-column:1 / -1; text-align:center; margin:0; font-size:12px; }
+  .kb kbd { font-size:11px; padding:1px 6px; background:#0e1014; border:1px solid #39404d; border-bottom-width:1px; color:var(--dim); }
+  .kb.go { background:var(--rec); border-color:var(--rec); color:#fff; font-weight:700; font-size:17px; padding:13px 20px; } .kb.go:hover { background:#dc2626; }
+  .kb.go kbd { background:rgba(0,0,0,.2); border-color:rgba(255,255,255,.35); color:#fff; }
+  .kb.stop { border-color:#4b5563; }
+  .hintTxt { color:var(--dim); font-size:13px; margin-left:6px; }
+  #ver { color:#4b5563; font-size:11px; font-weight:normal; margin-left:4px; }
+  #panel { width:420px; background:var(--panel); border-left:1px solid var(--line); padding:14px 16px 30px; box-shadow:-12px 0 32px rgba(0,0,0,.4); }
+  #panel summary { padding:11px 12px; } #panel details[open] summary { border-bottom:1px solid #262b35; margin-bottom:6px; }
+  #panel details { background:var(--panel2); border-color:#262b35; border-radius:10px; }
+  .folderRow { color:var(--dim); font-size:13px; padding:4px 2px 12px; border-bottom:1px solid var(--line); margin-bottom:10px; }
+  .folderRow #folder { color:#c8ccd2; margin-left:6px; }
+  .modal .box { background:var(--panel); border-color:#2a303b; border-radius:14px; }
+  #toast { bottom:20px; border-radius:10px; background:#232934; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo"></span><strong id="appname">한줄녹화</strong><span id="ver"></span></div>
+  <select id="selScript" title="읽을 대본"></select>
+  <div class="menuwrap">
+    <button id="btnAdd">＋ 대본 추가</button>
+    <div class="menu" id="addMenu">
+      <button id="btnOpen"><b>파일에서 가져오기</b><small>txt · md · 워드 · html · 자막 — 창에 끌어다 놓아도 돼요</small></button>
+      <button id="btnPaste"><b>붙여넣기</b><small>복사한 글을 넣어요 — 화면에서 Ctrl+V 해도 돼요</small></button>
+    </div>
+  </div>
+  <input type="file" id="file" accept=".txt,.md,.docx,.html,.htm,.srt,.vtt" hidden>
+  <span class="sp"></span>
+  <button id="btnFiles" title="폰 안에 저장된 녹화·영상 꺼내기">📁 내 파일</button>
+  <button id="btnPanel"><span class="gear">⚙</span> 설정</button>
+  <button id="btnHelp" title="도움말">?</button>
+</header>
+<main>
+  <div id="banner"><span id="bannerMsg"></span><button id="bannerBtn" class="primary"></button></div>
+  <section id="left">
+    <div id="stage">
+      <canvas id="out" width="1920" height="1080"></canvas>
+      <div class="guide" id="g-thirds"></div>
+      <div class="guide" id="g-sub"></div>
+      <div id="camtag">카메라 준비 중</div>
+      <div id="recdot">● REC <span id="rectime">0.0</span>초</div>
+      <div id="camerr"><span id="camerrMsg"></span><button class="primary" id="camRetry">카메라 다시 켜기</button><button id="camVoice">🎙 캠 없이 목소리만 녹음하기</button></div>
+      <div id="voiceTag">🎙 목소리만 녹음<small>화면엔 장면 배경만 담겨요</small></div>
+      <button id="camToggle" title="캠을 끄면 목소리만 녹음해요"></button>
+    </div>
+    <div id="meter"><div id="meterbar"></div><span id="meterdb">-∞ dB</span></div>
+    <div id="keys"></div>
+    <button id="btnMake">⤓ 영상 내보내기 <small>녹화한 줄을 영상 하나로</small></button>
+    <div class="sceneBar"><span>장면</span><select id="selScene"></select></div>
+    <div id="listWrap">
+      <div id="prog"><span id="progTxt">대본을 고르세요</span><div id="progBar"><i id="progFill"></i></div></div>
+      <div id="list"></div>
+    </div>
+  </section>
+  <section id="prompter" style="--fs:54px">
+    <div id="pTop"><label class="groupField" title="대본을 문장으로 나눠 몇 문장씩 한 번에 읽을지">한 번에 <select id="selGroup"><option value="line">대본 줄대로</option><option value="1">한 문장씩</option><option value="2">두 문장씩</option><option value="3">세 문장씩</option><option value="para">토막(문단)째</option></select></label><button id="btnSl" title="대본의 / // 빗금을 보이기·숨기기 (단축키 /)"></button><div id="posBar"><div class="pbNum"><b id="pbCur">–</b><span id="pbTot"></span></div><div class="pbMid"><div id="pbSec"></div><div class="pbTrack"><i id="pbFill"></i></div></div><div id="pbTag"></div></div>
+    <div id="fsCtl" title="대본 글자 크기"><span class="fsLbl">글자 크기</span><button id="fsDn" title="작게">가－</button><input type="range" id="fs" min="18" max="90" value="54"><button id="fsUp" title="크게">가＋</button><b id="fsVal">54</b></div></div>
+    <div id="sec"></div>
+    <div class="pl" id="prev"></div>
+    <div id="note"></div>
+    <div id="cur">대본을 고르세요</div>
+    <div class="pl" id="next1"></div>
+    <div class="pl" id="next2"></div>
+    <div id="info"></div>
+  </section>
+  <aside id="panel">
+    <div id="panelHead"><b>⚙ 설정</b><button id="resetAll" title="화면·프롬프터·마이크 설정을 처음 상태로 (녹화·대본·장면 파일은 그대로)">↺ 모든 설정 초기화</button><button id="panelClose" title="닫기 (Esc)">✕ 닫기</button></div>
+    <div class="folderRow">작업 폴더 <span id="folder" title="눌러서 작업 폴더 바꾸기">작업 폴더 없음</span></div>
+    <h3>장면 설정 <span id="pScene" style="color:var(--acc)"></span></h3>
+    <div class="btns" style="padding:0 0 8px">
+      <button id="scNew">새 장면</button><button id="scRename">이름 바꾸기</button><button id="scDel">장면 삭제</button>
+      <button id="scReset">이 장면 초기화</button>
+      <button id="scExport">장면 내보내기</button><button id="scImport">장면 가져오기</button>
+      <input type="file" id="scFile" accept=".json" hidden>
+    </div>
+    <div id="ctrls"></div>
+    <details id="micDet">
+      <summary>🎙 마이크 소리 (OBS 필터처럼 · 바꾸면 바로 저장)</summary>
+      <div class="mfAuto"><button id="mfAutoBtn">✨ 내 마이크 점검하기</button><div id="mfAutoMsg">3초 조용히 있다가 8초 동안 문장을 읽으면, 방 잡음·목소리 크기를 재서 알려 줘요. 기본은 원음 그대로이고, 정말 문제가 있을 때만 필터를 하나씩 켜요. </div><div id="mfMicName"></div><div id="mfAutoRes"></div></div>
+      <div class="mfPresets"><span>빠른 설정</span><button data-p="raw">원음 그대로 (추천)</button><button data-p="quiet">조용한 방</button><button data-p="noisy">시끄러운 방</button><button data-p="radio">방송 목소리</button></div>
+      <div class="mfLive"><span>입력</span><div class="mfBar"><i id="mfIn"></i><b id="mfGateLine"></b></div><span id="mfInDb">-∞</span><span id="mfGate" class="mfGate">게이트 꺼짐</span></div>
+      <div id="mfList"></div>
+      <div class="mfTest">
+        <button id="mfRec">● 5초 시험 녹음</button><span id="mfRecMsg">녹음해서 필터 전·후를 들어 보세요</span>
+        <div id="mfPlay" style="display:none"><label>필터 전 (마이크 그대로)<audio id="mfA" controls></audio></label><label>필터 후 (녹화에 들어가는 소리)<audio id="mfB" controls></audio></label></div>
+      </div>
+      <div class="row"><span>녹음 음질</span><select id="selAbr"><option value="128000">128kbps</option><option value="192000">192kbps (기본)</option><option value="256000">256kbps</option><option value="320000">320kbps — 가장 좋음</option></select><span></span></div>
+      <div class="row"><span>내 목소리 듣기</span><label><input type="checkbox" id="micMon"> 헤드폰으로 들으며 녹화 (스피커면 끼익 소리 나요)</label><span></span></div>
+      <div class="secReset"><button id="resetMic">↺ 마이크 설정 초기화 (원음 그대로)</button></div>
+      <div class="hint">설정은 바꾸는 순간 이 컴퓨터와 작업 폴더(<code>마이크설정.json</code>)에 저장돼서 다음에 켜도 그대로예요. 작업 폴더째 다른 컴퓨터로 옮겨도 따라가요. USB 마이크 자체의 게인·EQ(예: MV7 의 MOTIV)는 그 회사 프로그램에서 바꿔야 해요.</div>
+    </details>
+    <details>
+      <summary>장치·녹화 (모든 장면 공통)</summary>
+      <div class="row"><span>카메라</span><select id="selCam"></select><span></span></div>
+      <div class="row"><span>마이크</span><select id="selMic"></select><span></span></div>
+      <div class="row"><span>화질</span><select id="selQ"><option value="1080">1080p (1920×1080)</option><option value="720">720p (1280×720) — 느린 PC</option></select><span></span></div>
+      <div class="row"><span>안내선</span><select id="selGuide"><option value="">없음</option><option value="thirds">3분할</option><option value="sub">자막 자리</option><option value="both">둘 다</option></select><span></span></div>
+      <div class="row"><span>원본도 저장</span><label><input type="checkbox" id="saveRaw"> 합성 전 카메라 화면도 같이</label><span></span></div>
+      <div class="hint">원본도 저장하면 나중에 배경·위치를 다시 바꿔 만들 수 있어요. 파일이 두 배가 됩니다.</div>
+      <div class="secReset"><button id="resetDev">↺ 장치·녹화 설정 초기화</button></div>
+    </details>
+    <details>
+      <summary>프롬프터 (모든 장면 공통)</summary>
+      <div class="row"><span>바탕</span><select id="selTheme"><option value="">검정</option><option value="light">흰색</option><option value="navy">밤하늘 남색</option><option value="paper">종이 미색</option><option value="board">칠판 초록</option><option value="gray">회색</option><option value="yb">검정 + 노란 글씨</option><option value="custom">직접 고르기</option></select><span></span></div>
+      <div class="row"><span>색 직접</span><div class="pColors"><label>바탕 <input type="color" id="pcBg"></label><label>글자 <input type="color" id="pcTxt"></label><label>읽는 칸 <input type="color" id="pcCur"></label></div><span></span></div>
+      <div class="row"><span>글꼴</span><select id="selFont"></select><span></span></div>
+      <div class="row"><span></span><button id="btnFonts" class="ghost" style="justify-self:start">🔤 내 컴퓨터 글꼴 모두 불러오기</button><span></span></div>
+      <div class="row"><span>굵기</span><select id="selWeight"><option value="400">보통</option><option value="700">굵게 (기본)</option><option value="900">아주 굵게</option></select><span></span></div>
+      <div class="row"><span>앞뒤 줄 밝기</span><input type="range" id="pdim" min="25" max="85" step="5" value="60"><span class="v" id="pdimv">60%</span></div>
+      <div class="row"><span>줄 간격</span><input type="range" id="lh" min="1.1" max="2.2" step="0.05" value="1.45"><span class="v" id="lhv">1.45</span></div>
+      <div class="row"><span>자동 빗금</span><label><input type="checkbox" id="autoMk" checked> 표시 없는 대본에 쉼표·이음말 뒤 <b style="color:#e03131">/</b>, 문장 끝 <b style="color:#e03131">//</b> 를 화면에만 넣기</label><span></span></div>
+      <div class="row"><span>좌우 반전</span><label><input type="checkbox" id="mirror"> 반사 유리(프롬프터 거울)를 쓸 때</label><span></span></div>
+      <div class="hint">대본에 낭독 표시를 쓰면 색으로 보여요: **큰 강세** *작은 강세* __한 덩어리__ [[천천히]] ∨ 순간 띄기 (멈춤) → 같은 높이 / // 끊기 » 빠르게 ↗ ↘ ▶ 핵심 (인물, 말투) 〔발음〕. 녹화기록과 영상 내보내기 자막에서는 표시가 빠진 글만 남아요.</div>
+      <div class="secReset"><button id="resetPrompter">↺ 프롬프터 설정 초기화</button></div>
+    </details>
+  </aside>
+</main>
+
+
+<div class="modal" id="welcome"><div class="box">
+  <h2>한줄녹화에 오신 걸 환영해요</h2>
+  <p>대본을 한 줄씩 띄워 읽으면서, 줄마다 영상 파일로 따로 녹화하는 프로그램이에요. 틀린 줄만 다시 읽으면 되고, 크로마키·배경·장면 설정을 OBS처럼 할 수 있어요.</p>
+  <p><b>1. 작업 폴더를 골라 주세요.</b> 대본·배경·녹화 파일이 모두 이 폴더 안에 저장돼요. 빈 폴더를 하나 만들어 고르면 됩니다.<br>
+  <span style="color:#fbbf24">※ 「문서」「바탕 화면」「다운로드」 폴더 자체나 C 드라이브는 크롬이 막아요. 그 안에 <b>새 폴더</b>(예: 녹화작업)를 만들어 그 폴더를 고르세요. 고른 뒤 「파일 수정 허용」도 눌러 주세요.</span></p>
+  <p><b>2.</b> 카메라와 마이크 사용을 묻는 창이 뜨면 <b>허용</b>을 눌러 주세요.</p>
+  <p style="color:#9a9">영상과 소리는 이 컴퓨터 밖으로 나가지 않아요. 인터넷으로 보내는 기능이 없습니다.</p>
+  <div class="btns" style="padding:8px 0 0"><button class="big primary" id="pickFolder">작업 폴더 고르기</button></div>
+  <p id="unsupported" style="color:#f88;display:none"></p>
+  <div class="btns" style="padding:4px 0 0"><button onclick="openDiag()">🔍 잘 안 되면: 내 컴퓨터 점검</button></div>
+</div></div>
+
+<div class="modal" id="files"><div class="box">
+  <div class="mHead"><h2>📁 내 파일</h2><button class="mClose" onclick="closeModal('files')" title="닫기">✕ 닫기</button></div>
+  <div id="filesUse" class="hint"></div>
+  <div id="filesBody"></div>
+  <div class="hint">「받기」는 폰의 <b>다운로드</b> 폴더에 저장돼요. 「공유」로 카톡·드라이브·갤러리로 바로 보낼 수 있어요. 앱을 지우거나 크롬 사이트 데이터를 지우면 여기 파일도 지워지니, 다 찍은 녹화는 꼭 받아 두세요.</div>
+</div></div>
+
+<div class="modal" id="diag"><div class="box">
+  <div class="mHead"><h2>🔍 내 컴퓨터 점검</h2><button class="mClose" onclick="closeModal('diag')">✕ 닫기</button></div>
+  <div class="hint">안 되는 게 있으면 이 화면을 캡처해서 보내 주세요.</div>
+  <div id="diagBody">확인하는 중…</div>
+</div></div>
+
+<div class="modal" id="help"><div class="box">
+  <div class="mHead"><h2>도움말</h2><button onclick="openDiag()" title="캠·폴더·브라우저가 되는지 확인">🔍 내 컴퓨터 점검</button><button class="mClose" onclick="closeModal('help')" title="닫기 (Esc)">✕ 닫기</button></div>
+  <p><b>키</b><br>
+  <kbd>Enter</kbd> 녹화 시작 · <kbd>Space</kbd> 이 줄 저장하고 다음 줄 바로 녹화 · <kbd>R</kbd> 이 줄 다시 · <kbd>←</kbd> 앞 줄 다시 · <kbd>→</kbd> 건너뛰기 · <kbd>S</kbd> 저장하고 끝내기 · <kbd>P</kbd> 다시 듣기(녹화 중이면 지금 줄은 버리고 방금 줄을 들려줌, 듣는 창에서 <kbd>R</kbd> 그 줄 다시 녹화) · <kbd>Esc</kbd> 멈춤 · <kbd>/</kbd> 빗금 보이기·숨기기<br>
+  줄이 바뀐 직후 0.4초는 글자가 주황색이에요. 흰색이 되면 읽기 시작하세요. 말끝이 잘리지 않게 Space 뒤 0.3초를 더 받아요.<br>
+  <b>리모컨·발판:</b> PPT 프레젠터나 발판 페달을 꽂으면 키보드 대신 쓸 수 있어요. 키 소리가 녹음에 안 들어가 좋아요. <kbd>PageDown</kbd>(다음) = 저장하고 다음 줄 · <kbd>PageUp</kbd>(이전) = 녹화 중엔 이 줄 다시, 멈춰 있을 땐 앞 줄 · <kbd>B</kbd>·<kbd>.</kbd>(화면 끄기 버튼) = 멈춤</p>
+  <p><b>다시 읽으면</b> 앞에 읽은 것은 <code>_버림</code> 폴더로 옮겨요. 영상 내보내기는 줄마다 마지막에 읽은 것만 써요.</p>
+  <p><b>대본 넣기</b> — 「파일 가져오기」로 <b>txt · md · docx(워드) · html(웹페이지) · srt/vtt(자막)</b>을 열 수 있어요. 파일을 창에 끌어다 놓아도 되고, 복사한 글은 화면 아무 데서나 <b>Ctrl+V</b> 하면 붙여넣기 창이 떠요. 자막 파일은 번호·시각을 빼고 문장만 남기고, 낭독 스킬이 만든 html 은 색 표시를 기호로 되돌려요. 한글(hwp)은 글을 복사해 붙여넣거나 한글에서 txt 로 저장해 주세요.</p>
+  <p><b>대본 형식</b> — 아무 글이나 넣어도 돼요. 위쪽 「한 번에」에서 <b>한 문장씩 / 두 문장씩 / 세 문장씩</b>을 고르면 문장을 알아서 나눠 묶어요(따옴표 안 마침표에서는 안 나누고, 120자가 넘으면 먼저 끊고, 빈 줄·구간에서는 새로 시작). 「대본 줄대로」는 txt 한 줄이 한 번 읽기예요. 녹화를 시작한 대본은 방식을 바꾸지 마세요 — 줄 번호가 달라져요.</p>
+  <pre>【1부】                      ← 구간 이름 (읽지 않음)
+【2부 | 장면=법정】          ← 이 줄부터 '법정' 장면으로 바뀜
+==========                   ← 구분선은 무시, 줄 사이에 낀 이름은 구간 이름
+메모 · 썸네일 · 등장인물 같은 구간은 통째로, '제목' 구간은 제목 줄만 읽지 않음
+채널: 우리 채널              ← '이름: 내용' 꼴의 줄은 메모 (읽지 않음)
+(천천히, 낮게)               ← 괄호만 있는 줄: 다음 줄 연기 메모 (읽지 않음)
+↳ 앞 장면 이어서             ← ↳ 로 시작: 다음 줄 메모 (읽지 않음)
+0012 그날 밤 전화가 왔습니다.   ← 맨 앞 숫자는 줄 번호로 씀 (없으면 자동)</pre>
+  <p><b>낭독 대본(md)</b> — 낭독 대본 파일을 그대로 가져와도 돼요. <code>## 인트로</code> 줄부터 읽고, 앞의 기호 안내·인물 표·미리 볼 낱말·※ 메모는 건너뛰어요. <code>## 1. 소제목 (낮게 · 마음)</code>은 구간 이름으로, 토막 첫 줄 <code>(느낌 ○○ · 거리 N)</code>은 꼬리표로 보여요. 「한 번에 → 토막(문단)째」를 고르면 빈 줄로 나뉜 토막 하나를 한 번에 읽어요. 장음 ː 와 ~ 는 주황으로 보이고 자막에서는 빠져요.</p>
+  <p><b>낭독 기호</b></p>
+  <table style="border-collapse:collapse;font-size:14px;line-height:1.5;margin-bottom:12px">
+  <tr><td style="padding:3px 10px;white-space:nowrap"><span class="sl">/</span> <span class="sl">//</span></td><td>덩어리 사이 살짝 쉼 · 문장 끝(숨 섞어 툭 떨어뜨리기)</td></tr>
+  <tr><td style="padding:3px 10px">빈 줄</td><td>토막 끝. 마침표보다 한 번 더 쉬기</td></tr>
+  <tr><td style="padding:3px 10px"><span class="arrow">▶</span> <span class="arrow">▶▶</span></td><td>토막의 핵심 문장 · 장면 전체의 핵심 문장. 글자 사이를 고르게 늘려 천천히</td></tr>
+  <tr><td style="padding:3px 10px"><span class="s1w"><span class="s1">강</span>세</span></td><td>큰 강세. 첫 음절에 안으로 힘 주기(소리를 키우지 않음)</td></tr>
+  <tr><td style="padding:3px 10px"><span class="s2w"><span class="s2">작</span>은</span></td><td>작은 강세. 살짝 짚고 지나가기</td></tr>
+  <tr><td style="padding:3px 10px"><span class="tie">밑줄</span></td><td>끊지 말고 한 덩어리로</td></tr>
+  <tr><td style="padding:3px 10px"><span class="slow">연두</span></td><td>그 말만 천천히</td></tr>
+  <tr><td style="padding:3px 10px"><span class="pz">∨</span> <span class="pause">(멈춤)</span></td><td>숨 없이 살짝 구분 · 강조할 말 앞에서 일부러 길게 멈춤</td></tr>
+  <tr><td style="padding:3px 10px"><span class="fast"><span class="fm">»</span> 빠르게</span></td><td>여기부터 문장 끝까지 빠르게(발음은 정확히)</td></tr>
+  <tr><td style="padding:3px 10px"><span class="up">↗</span> <span class="dn">↘</span> <span class="fl">→</span></td><td>바로 뒤 말 톤 올리기 · 내리기 · 같은 높이로</td></tr>
+  <tr><td style="padding:3px 10px"><span class="lv">사ː</span> <span class="lv">조~</span></td><td>장음(반 박자 길게) · 앞 글자 늘이기</td></tr>
+  <tr><td style="padding:3px 10px"><span class="dir">(인물, 말투) 〔발음〕</span></td><td>소리 내지 않는 지시 · 실제 발음</td></tr>
+  <tr><td style="padding:3px 10px"><span class="mood">느낌 ○○ · 거리 N</span></td><td>토막을 읽을 느낌(표정부터 바꾸기)과 거리(1 귀에 대고 ~ 10 문밖까지)</td></tr>
+  </table>
+  <p><b>낭독 표시</b> — 설정의 「프롬프터」 칸에 기호 목록이 있어요. 줄 안의 (인물, 말투)·〔발음〕은 회색 메모로 보이고 자막에서는 빠져요.</p>
+  <p><b>영상 내보내기</b> — 줄마다 마지막 테이크를 골라, 앞뒤 빈 시간과 키 소리를 자르고, 줄 사이 쉼을 고르게 맞추고, 화면 이음매를 부드럽게 해서 영상 하나(<code>완성/대본이름.mp4</code>)와 자막(<code>.srt</code>)으로 만들어요. 녹화한 원본은 건드리지 않아요.</p>
+  <p><b>작업 폴더 안</b><br>
+  <code>대본/</code> 읽을 txt · <code>배경/</code> 배경 그림·영상 · <code>녹화/대본이름/0012_t1.mp4</code> 줄마다 녹화(다시 읽으면 t2, t3…, 편집 때는 가장 큰 번호를 씀) · <code>녹화기록.jsonl</code> · <code>장면.json</code></p>
+  <p><b>설정</b><br>
+  미리보기를 끌면 카메라가 움직이고, 휠로 크기를 바꿔요. 크로마키는 「미리보기에서 색 찍기」를 누르고 초록 천을 누르세요. 설정은 바로 지금 장면에 저장돼요.</p>
+  <p><b>잘 안 될 때</b><br>
+  · 크롬이나 엣지 최신판에서 열어 주세요.<br>
+  · 녹화 중에는 창을 최소화하지 마세요.<br>
+  · 소리 막대가 빨강이면 「마이크 음량」을 낮추세요. 말할 때 초록~노랑이 좋아요.<br>
+  · 화면이 끊기면 화질을 720p로 바꿔 보세요.<br>
+  · 카메라가 안 나오면: 이 앱을 연 탭이 하나만 있는지, OBS·줌 같은 프로그램이 카메라를 쓰고 있지 않은지 확인하세요.</p>
+</div></div>
+
+<div class="modal" id="paste"><div class="box">
+  <h2>대본 붙여넣기</h2>
+  <div class="btns" style="padding:0 0 8px"><label>대본 이름 <input id="pasteName" placeholder="예: 01화_효도계약"></label></div>
+  <textarea id="pasteText" placeholder="대본을 붙여넣으세요 (Ctrl+V). 워드·한글·웹페이지·유튜브 자막에서 복사한 글도 돼요. 줄은 아무렇게나 나뉘어 있어도 「한 번에」에서 문장으로 나눠 읽을 수 있어요."></textarea>
+  <div style="font-size:13px;color:#999;padding-top:6px" id="pasteInfo"></div>
+  <div class="btns" style="padding:8px 0 0"><button class="primary" id="pasteSave">저장하고 열기</button><button onclick="closeModal('paste')">취소</button></div>
+</div></div>
+
+<div class="modal" id="play"><div class="box">
+  <h2>🔊 다시 듣기 <span id="playTitle" style="font-size:14px;color:#9ab;font-weight:normal"></span></h2>
+  <div id="playText" style="color:#cbd5e1;margin-bottom:10px"></div>
+  <div id="playTakes"></div>
+  <video id="playVid" controls playsinline></video>
+  <div class="btns"><button id="playUse">✔ 이걸로 쓰기</button><button id="playAgain">↺ 처음부터</button><button id="playRedo" class="primary">마음에 안 들면 다시 녹화 (R)</button><button id="playClose">닫기 (Esc)</button></div>
+</div></div>
+
+<div class="modal" id="make"><div class="box">
+  <h2>영상 내보내기 <span id="mkEp" style="font-size:14px;color:#9ab;font-weight:normal"></span></h2>
+  <p style="color:#aaa;margin-top:0">줄마다 마지막에 읽은 것만 골라, 앞뒤 빈 시간·키 소리를 자르고 줄 사이를 고르게 이어 영상 하나로 만들어요. 녹화 원본은 그대로 둬요.</p>
+  <div id="mkForm" style="display:grid;grid-template-columns:170px 1fr 70px;gap:8px 10px;align-items:center;font-size:14px">
+    <span>줄 범위</span><span><input type="number" id="mkFrom" min="1" style="width:80px"> 번째 줄부터 <input type="number" id="mkTo" min="1" style="width:80px"> 번째 줄까지</span><span></span>
+    <span>줄 사이 쉼</span><input type="range" id="mkGap" min="0.1" max="1.5" step="0.05"><span id="mkGapv"></span>
+    <span>구간이 바뀔 때 쉼</span><input type="range" id="mkSecGap" min="0.2" max="3" step="0.1"><span id="mkSecGapv"></span>
+    <span>줄 안의 긴 멈춤</span><label><input type="checkbox" id="mkTrim"> 이보다 길면 0.7초로 줄이기 <input type="range" id="mkPauseMax" min="0.8" max="3" step="0.1" style="width:160px;vertical-align:middle"></label><span id="mkPauseMaxv"></span>
+    <span>키 소리·짧은 잡음</span><label><input type="checkbox" id="mkClick"> 말소리 없는 곳의 딸깍 소리 지우기</label><span></span>
+    <span>줄 이음매</span><select id="mkJoin"><option value="fade">부드럽게 겹치기 (0.2초)</option><option value="zoom">줄마다 살짝 당겼다 놓기</option><option value="cut">그냥 붙이기</option></select><span></span>
+    <span>소리 크기</span><label><input type="checkbox" id="mkLoud"> 유튜브 기준(-14 LUFS)에 맞추고 튀는 소리 잡기</label><span></span>
+    <span>자막 파일</span><label><input type="checkbox" id="mkSrt"> 대본 글로 자막(.srt)도 만들기 (낭독 표시는 빠짐)</label><span></span>
+  </div>
+  <div style="margin:14px 0 6px;height:10px;background:#222;border-radius:5px;overflow:hidden"><div id="mkBar" style="height:100%;width:0;background:var(--acc)"></div></div>
+  <div id="mkStat" style="font-size:14px;min-height:1.4em"></div>
+  <pre id="mkLog" style="max-height:160px;overflow:auto;font-size:12px;color:#aaa;margin:6px 0"></pre>
+  <div class="btns" style="padding:8px 0 0"><button class="primary big" id="mkGo">만들기</button><button id="mkStop" disabled>취소</button><button onclick="if(!MK.busy)closeModal('make')">닫기</button></div>
+  <p style="color:#888;font-size:13px">결과는 작업 폴더의 <code>완성/</code> 에 저장돼요(같은 이름이 있으면 바꿔 씀). 만드는 동안 이 탭을 닫거나 최소화하지 마세요.</p>
+</div></div>
+
+<div id="toast"></div>
+<video id="camvid" class="offscreen" autoplay muted playsinline></video>
+<video id="bgvid" class="offscreen" autoplay muted loop playsinline></video>
+
+<script src="render.js"></script>
+<script>
+const VERSION = '0.11.0';
+const $ = id => document.getElementById(id);
+const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
+const clone = o => JSON.parse(JSON.stringify(o));
+const safe = n => (n || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').trim().replace(/^\.+|\.+$/g, '').slice(0, 120) || 'untitled';
+const openModal = id => $(id).classList.add('open'), closeModal = id => $(id).classList.remove('open');
+
+const DEFAULT_SCENE = {
+  cam: { scale: 1, x: 0.5, y: 0.5, cropT: 0, cropB: 0, cropL: 0, cropR: 0, flip: false },
+  key: { on: false, color: '#00b140', sim: 30, smooth: 10, solid: 60, spill: 50 },
+  bg:  { mode: 'blur', file: '', color: '#20242a', blur: 4, bright: 1 },
+  cc:  { bright: 0, contrast: 1, sat: 1, temp: 0 },
+};
+const SAMPLE = `【시험 녹화】
+안녕하세요, 시험으로 몇 줄 읽어 보겠습니다.
+(천천히, 낮게)
+한 줄을 다 읽으면 스페이스바를 누르세요.
+틀렸으면 R 키를 누르고 다시 읽으면 됩니다.
+【마무리 | 장면=기본】
+마지막 줄까지 읽으면 녹화가 멈춥니다.
+`;
+
+const S = {
+  ep: '', items: [], lines: [], idx: 0, takes: {},
+  cam: null, mic: null, audioOut: null, outStream: null, mime: '', ext: 'webm',
+  cur: null, state: 'idle', cueTimer: null, lastKey: 0,
+  scenes: {}, scene: '', sc: clone(DEFAULT_SCENE), saveTimer: null, pick: false,
+  W: 1920, H: 1080, showMask: false,
+};
+
+// ======================= 작업 폴더 (File System Access) =======================
+// 브라우저 저장소(작업 폴더 기억용). 크롬 프로필에 따라 먹통이 되는 일이 있어 3초 넘게 걸리면 포기하고 넘어감
+const withTimeout = (p, ms, v) => Promise.race([p, new Promise(r => setTimeout(() => r(v), ms))]);
+const idb = {
+  db: null, dead: false,
+  open() { return this.db || (this.db = new Promise((res, rej) => { const r = indexedDB.open('hanjul-rec', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked')); })); },
+  async run(fn, dflt) {
+    if (this.dead) return dflt;
+    const ok = await withTimeout(this.open().then(db => new Promise(fn.bind(null, db))).then(v => ({ v }), () => null), 3000, null);
+    if (!ok) { this.dead = true; this.db = null; console.warn('IndexedDB 응답 없음 — 작업 폴더를 기억하지 못해요'); return dflt; }
+    return ok.v;
+  },
+  get(k) { return this.run((db, res) => { try { const r = db.transaction('kv').objectStore('kv').get(k); r.onsuccess = () => res(r.result); r.onerror = () => res(undefined); } catch (e) { res(undefined); } }, undefined); },
+  set(k, v) { return this.run((db, res) => { try { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = t.onerror = t.onabort = () => res(); } catch (e) { res(); } }); },
+};
+const FS = {
+  root: null,
+  split(p) { const a = p.split('/').filter(Boolean); return [a.slice(0, -1), a[a.length - 1]]; },
+  async dir(parts, create = true) { let d = this.root; for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; },
+  async list(path, re) { const d = await this.dir(path.split('/').filter(Boolean)); const out = []; for await (const [n, h] of d.entries()) if (h.kind === 'file' && (!re || re.test(n))) out.push(n); return out.sort((a, b) => a.localeCompare(b, 'ko')); },
+  async file(path) { const [ds, n] = this.split(path); return (await (await this.dir(ds, false)).getFileHandle(n)).getFile(); },
+  async text(path) { try { return (await (await this.file(path)).text()).replace(/^\uFEFF/, ''); } catch (e) { return null; } },
+  async write(path, data) { const [ds, n] = this.split(path); const fh = await (await this.dir(ds)).getFileHandle(n, { create: true });
+    if (!fh.createWritable) return syncWrite([...ds, n], await toU8(data));   // 아이폰 사파리
+    const w = await fh.createWritable(); await w.write(data); await w.close(); },
+  // 큰 파일(영상 내보내기)용 쓰기 통로. 아이폰처럼 createWritable 이 없으면 메모리에 모았다가 닫을 때 한 번에 씀
+  async writable(ds, n) {
+    const fh = await (await this.dir(ds)).getFileHandle(n, { create: true });
+    if (fh.createWritable) return fh.createWritable({ keepExistingData: false });
+    let buf = new Uint8Array(1 << 22), len = 0, cur = 0;
+    const put = (pos, u) => { if (pos + u.length > buf.length) { const nb = new Uint8Array(Math.max(buf.length * 2, pos + u.length)); nb.set(buf.subarray(0, len)); buf = nb; } buf.set(u, pos); len = Math.max(len, pos + u.length); cur = pos + u.length; };
+    return {
+      async write(d) { if (d && d.type === 'write') put(d.position ?? cur, await toU8(d.data)); else put(cur, await toU8(d)); },
+      async close() { await syncWrite([...ds, n], buf.subarray(0, len)); buf = null; },
+      async abort() { buf = null; },
+    };
+  },
+  chain: Promise.resolve(),
+  append(path, line) { return this.chain = this.chain.then(async () => { const old = (await this.text(path)) || ''; await this.write(path, old + line); }).catch(e => toast('기록 쓰기 실패: ' + e.message, true)); },
+};
+async function toU8(d) {
+  if (d instanceof Uint8Array) return d;
+  if (d instanceof Blob) return new Uint8Array(await d.arrayBuffer());
+  if (typeof d === 'string') return new TextEncoder().encode(d);
+  if (d instanceof ArrayBuffer) return new Uint8Array(d);
+  if (ArrayBuffer.isView(d)) return new Uint8Array(d.buffer, d.byteOffset, d.byteLength);
+  return new TextEncoder().encode(String(d));
+}
+// 아이폰 사파리: 앱 안 저장 공간에 쓰는 건 작업자(worker)에서만 됨
+let _sw = null, _swId = 0; const _swWait = {};
+function syncWrite(parts, u8) {
+  if (!_sw) {
+    _sw = new Worker(URL.createObjectURL(new Blob([`onmessage = async e => { const { id, parts, data } = e.data;
+      try { let d = await navigator.storage.getDirectory(); for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+        const h = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createSyncAccessHandle();
+        h.truncate(0); h.write(new Uint8Array(data), { at: 0 }); h.flush(); h.close(); postMessage({ id, ok: true });
+      } catch (err) { postMessage({ id, ok: false, msg: String(err && err.message || err) }); } };`], { type: 'text/javascript' })));
+    _sw.onmessage = e => { const w = _swWait[e.data.id]; delete _swWait[e.data.id]; if (w) e.data.ok ? w[0]() : w[1](new Error(e.data.msg)); };
+  }
+  const id = ++_swId, copy = u8.slice().buffer;
+  return new Promise((res, rej) => { _swWait[id] = [res, rej]; _sw.postMessage({ id, parts, data: copy }, [copy]); });
+}
+const SCRIPT_RE = /\.(txt|md)$/i, BG_RE = /\.(jpe?g|png|webp|mp4|webm)$/i;
+
+// 목록 안에서만 지금 줄을 가운데로 (scrollIntoView 는 폰에서 화면 전체를 끌고 감)
+function listCenter(el) { const box = $('list'); box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2 + el.offsetHeight / 2; }
+// 폴더 고르기가 없는 브라우저(안드로이드 크롬 등)는 앱 안 저장 공간(OPFS)을 작업 폴더로 씀
+const OPFS = (!window.showDirectoryPicker || /[?&]opfs=1/.test(location.search)) && !!(navigator.storage && navigator.storage.getDirectory);
+if (OPFS) document.body.classList.add('opfs');
+async function useOpfs() {
+  try { await navigator.storage.persist(); } catch (e) {}   // 브라우저가 저장 공간을 마음대로 비우지 않게
+  await useRoot(await navigator.storage.getDirectory(), '폰 안 저장 공간');
+}
+async function useRoot(h, label) {
+  FS.root = h; if (!label) idb.set('root', h);   // 기억은 뒤에서 (저장소가 먹통이어도 멈추지 않게)
+  for (const d of ['대본', '배경', '녹화']) await FS.dir([d]);
+  if (!(await FS.list('대본', SCRIPT_RE)).length) await FS.write('대본/예시.txt', SAMPLE);
+  $('folder').textContent = '📁 ' + (label || h.name);
+  closeModal('welcome'); hideBanner();
+  await loadScenes(); await loadBgList(); await loadList();
+  await loadMicFxFromFolder();
+}
+async function pickRoot() {
+  if (!window.showDirectoryPicker) return toast('이 브라우저는 폴더를 고를 수 없어요. 크롬이나 엣지로 열어 주세요 (브레이브·파이어폭스·웨일은 안 돼요)', true);
+  try { const h = await window.showDirectoryPicker({ id: 'hanjul', mode: 'readwrite' }); await useRoot(h); }
+  catch (e) {
+    if (e.name === 'AbortError') toast('폴더를 고르지 않았어요. 「문서」 같은 폴더 안에 새 폴더를 만들어 골라 주세요', true);
+    else toast('폴더를 열 수 없어요 (' + e.name + '): ' + e.message, true);
+  }
+}
+// ---- 내 컴퓨터 점검: 배포받은 사람이 안 될 때 캡처해서 보내는 화면 ----
+async function openDiag() {
+  openModal('diag'); const out = [], ok = (b, t, fix) => out.push(`<div class="fRow"><div class="fn">${b ? '✅' : '❌'} ${t}${!b && fix ? `<small>${fix}</small>` : ''}</div></div>`);
+  const ua = navigator.userAgent, br = /Edg\//.test(ua) ? '엣지' : /Whale/.test(ua) ? '웨일' : /OPR\//.test(ua) ? '오페라' : /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Firefox/.test(ua) ? '파이어폭스' : /CriOS|Chrome\//.test(ua) ? (navigator.brave ? '브레이브' : '크롬') : /Safari/.test(ua) ? '사파리' : '알 수 없음';
+  const ver = (ua.match(/(?:Chrome|Firefox|Version)\/(\d+)/) || [])[1] || '?';
+  out.push(`<div class="hint">한줄녹화 v${VERSION} · ${br} ${ver} · ${navigator.platform || ''} · 주소 ${location.origin}</div>`);
+  ok(window.isSecureContext, '안전한 주소에서 열림 (localhost 또는 https)', '「한줄녹화 켜기」로 연 주소(http://localhost:8765)에서 열어 주세요. index.html 을 바로 열면 안 돼요');
+  ok(!!window.showDirectoryPicker || OPFS, '파일 저장 기능', br === '브레이브' ? '브레이브는 막혀 있어요. 크롬이나 엣지로 열어 주세요' : '크롬이나 엣지 최신판으로 열어 주세요');
+  ok(!!FS.root, '작업 폴더 골라 둠' + (FS.root ? ` (${$('folder').textContent.replace('📁 ', '')})` : ''), '설정(⚙) 맨 위 「작업 폴더」를 눌러 「문서」 안의 새 폴더를 골라 주세요. 대본 넣기·녹화는 작업 폴더가 있어야 돼요');
+  ok(!!window.MediaRecorder, '녹화 기능', '브라우저를 최신판으로 올려 주세요');
+  ok(!!document.createElement('canvas').getContext('webgl2'), '화면 합성(WebGL2)', '크롬 설정 → 시스템 → 「그래픽 가속 사용」을 켜고 크롬을 다시 켜 주세요');
+  let cams = [], mics = [];
+  try { const ds = await navigator.mediaDevices.enumerateDevices(); cams = ds.filter(d => d.kind === 'videoinput'); mics = ds.filter(d => d.kind === 'audioinput'); } catch (e) {}
+  const perm = async n => { try { return (await navigator.permissions.query({ name: n })).state; } catch (e) { return '?'; } };
+  const pc = await perm('camera'), pm = await perm('microphone'), pName = { granted: '허용', denied: '차단', prompt: '아직 안 물어봄', '?': '알 수 없음' };
+  ok(S.voiceOnly || cams.length > 0, `카메라 장치 ${cams.length}개` + (S.voiceOnly ? ' (지금은 목소리만 녹음)' : ''), '웹캠 선을 확인하세요. 노트북이면 카메라 끄기 키·가림막도 보세요');
+  ok(S.voiceOnly || pc !== 'denied', `카메라 권한: ${pName[pc] || pc}`, '주소창 왼쪽 자물쇠 → 카메라 「허용」 → 새로 고침');
+  ok(S.voiceOnly || !!S.cam, '카메라 켜짐' + (S.cam ? ' (' + (S.cam.getVideoTracks()[0] || {}).label + ')' : ''), $('camerrMsg').textContent || '「카메라 다시 켜기」를 눌러 보세요');
+  ok(mics.length > 0, `마이크 장치 ${mics.length}개`, '마이크 선을 확인하세요');
+  ok(pm !== 'denied', `마이크 권한: ${pName[pm] || pm}`, '주소창 왼쪽 자물쇠 → 마이크 「허용」 → 새로 고침');
+  ok(!!S.audioOut, '마이크 켜짐' + (S.micName ? ' (' + S.micName + ')' : ''), '윈도우 설정 → 개인정보 및 보안 → 마이크 → 「데스크톱 앱이 마이크에 액세스하도록 허용」 켜기');
+  $('diagBody').innerHTML = out.join('');
+}
+async function restoreRoot() {
+  if (OPFS) return useOpfs();
+  const h = await idb.get('root');
+  if (!h || !h.queryPermission) { openModal('welcome'); return; }
+  let p = 'prompt'; try { p = await h.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+  if (p === 'granted') return useRoot(h);
+  showBanner(`작업 폴더 '${h.name}'을 다시 쓰려면 허용이 필요해요.`, '폴더 다시 열기', async () => {
+    if ((await h.requestPermission({ mode: 'readwrite' })) === 'granted') useRoot(h); else openModal('welcome');
+  });
+}
+function showBanner(msg, btn, fn) { $('bannerMsg').textContent = msg; $('bannerBtn').textContent = btn; $('bannerBtn').onclick = fn; $('banner').classList.add('open'); }
+function hideBanner() { $('banner').classList.remove('open'); }
+const needRoot = () => { if (!FS.root) { toast('먼저 작업 폴더를 골라 주세요', true); openModal('welcome'); return true; } return false; };
+
+// ======================= 대본 =======================
+// 한 줄을 문장으로 나눔 (따옴표 안의 마침표에서는 안 나눔)
+function splitSentences(t) {
+  const out = []; let cur = '', q = 0;
+  for (const tok of t.split(/(\s+)/)) {
+    if (tok === '//' && out.length && !cur.trim()) { out[out.length - 1] += ' //'; cur = ''; continue; }
+    cur += tok; if (!tok || /^\s+$/.test(tok)) continue;
+    q += (tok.match(/["“”]/g) || []).length;
+    if (/[.?!…]["”’'」』)]*$/.test(tok) && q % 2 === 0) { out.push(cur.trim()); cur = ''; }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  const res = [];   // 표시만 남은 조각(// 등)은 앞 문장에 붙임
+  for (const x of out) { if (!clean(x) && res.length) res[res.length - 1] += ' ' + x; else res.push(x); }
+  return res;
+}
+// mode: 'line' = 대본 줄 그대로, 1·2·3 = 문장 몇 개씩 묶어 한 번에 읽기
+function parseScript(text, mode = 'line') {
+  const items = [], lines = [];
+  const N = mode === 'line' ? 0 : mode === 'para' ? 1e9 : +mode, MAXC = mode === 'para' ? 1e9 : 120;
+  // 낭독 대본(md): '## 인트로' 줄부터가 본문(앞의 기호 안내·인물 표·미리 볼 낱말은 안 읽음)
+  { const k = text.search(/^#{1,3}\s*인트로/m); if (k > 0) text = text.slice(k); }
+  let sec = '', scene = '', note = [], auto = 0, sc = 0, skipSec = false, titleNext = false, buf = [];   // sc: 대본 전체 문장 번호(묶는 방식과 상관없이 같음)
+  // ==== / 이름 / ==== 처럼 줄로 둘러싼 제목은 구간 이름으로, 구분선만 있는 줄은 버림
+  const DIV = /^[=\-─━*~_#·]{3,}$/, src = text.replace(/\r/g, '').split('\n').map(x => x.trim());
+  const rows = [];
+  for (let i = 0; i < src.length; i++) {
+    if (DIV.test(src[i])) { if (src[i + 1] && !DIV.test(src[i + 1]) && DIV.test(src[i + 2] || '')) { rows.push('【' + src[i + 1] + '】'); i += 2; } continue; }
+    rows.push(src[i]);
+  }
+  const add = (id, parts, s0, s1) => {
+    const text = parts.join(' ');
+    const line = { id, text, parts, clean: clean(text), cleanParts: parts.map(clean).filter(Boolean), note: note.join('  '), sec, scene, i: lines.length, s0, s1 };
+    note = []; lines.push(line); items.push(line);
+  };
+  const flush = () => { if (!buf.length) return; add(String(buf[0].n).padStart(4, '0'), buf.map(b => b.t), buf[0].n, buf[buf.length - 1].n); buf = []; };
+  for (const t of rows) {
+    if (!t) { flush(); continue; }   // 빈 줄 = 문단 끝
+    let m;
+    if ((m = t.match(/^【(.+?)】/)) || (m = t.match(/^#+\s*(.+)$/))) {
+      flush();
+      const parts = m[1].split('|').map(s => s.trim());
+      sec = parts[0];
+      for (const p of parts.slice(1)) { const mm = p.match(/^장면\s*[=:]\s*(.+)$/); if (mm) scene = mm[1].trim(); }
+      skipSec = /^(정보|메모|설명|썸네일|업로드|참고|자료|등장인물|인물|기획|기호 안내|미리 볼)/.test(sec);   // 읽지 않는 구간
+      titleNext = /^제목/.test(sec);   // '제목' 구간은 바로 다음 줄(제목)만 안 읽음
+      if (!skipSec) items.push({ sec, scene }); continue;
+    }
+    if (skipSec) continue;
+    if (t.startsWith('|') || t === '---' || /^[(（]하나 둘 셋[)）]$/.test(t)) continue;   // 표·가로줄·장면 끝 표시
+    const isNote = titleNext || t.startsWith('※') || /^[가-힣A-Za-z0-9·][가-힣A-Za-z0-9· ]{0,15}(\([^)]*\))?\s*:\s/.test(t) || /^[(（].*[)）]$/.test(t) || t.startsWith('↳') || !clean(t.replace(/^\d{3,5}[\s.:]+/, ''));
+    if (isNote) { flush(); note.push(titleNext ? '제목: ' + t : t.replace(/^↳\s*/, '')); titleNext = false; continue; }
+    if (!N) {
+      let id, txt = t;
+      if ((m = t.match(/^(\d{3,5})[\s.:]+(.+)$/))) { id = m[1]; txt = m[2]; auto = parseInt(id, 10); }
+      else { auto += 1; id = String(auto).padStart(4, '0'); }
+      const k = Math.max(1, splitSentences(txt).length); add(id, [txt], sc + 1, sc + k); sc += k; continue;
+    }
+    // 문장 묶기: N개까지, 너무 길면(120자) 먼저 끊음
+    for (const sn of splitSentences(t.replace(/^\d{3,5}[\s.:]+/, ''))) {
+      const len = buf.reduce((a, b) => a + clean(b.t).length, 0);
+      if (buf.length && (buf.length >= N || len + clean(sn).length > MAXC)) flush();
+      buf.push({ n: ++auto, t: sn }); sc = auto;
+    }
+  }
+  flush();
+  return { items, lines };
+}
+const GROUP_NAMES = { line: '대본 줄대로', 1: '한 문장씩', 2: '두 문장씩', 3: '세 문장씩', para: '토막(문단)째' };
+async function loadList(select) {
+  if (!FS.root) return;
+  const files = await FS.list('대본', SCRIPT_RE); S.sfile = {};
+  for (const f of files) { const n = f.replace(SCRIPT_RE, ''); if (!S.sfile[n] || /\.txt$/i.test(f)) S.sfile[n] = f; }
+  const names = Object.keys(S.sfile).sort((a, b) => a.localeCompare(b, 'ko'));
+  const sel = $('selScript'); sel.innerHTML = '<option value="">— 대본 고르기 —</option>';
+  names.forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+  const want = select || LS('ep');
+  if (want && names.includes(want)) { sel.value = want; await loadScript(want); }
+}
+async function takesOf(ep) {
+  const out = {};
+  try { for (const f of await FS.list('녹화/' + ep)) { const m = f.match(/^(.+?)_t(\d+)\.(mp4|webm)$/); if (m) out[m[1]] = Math.max(out[m[1]] || 0, +m[2]); } } catch (e) {}
+  return out;
+}
+async function loadScript(name) {
+  if (S.state === 'rec' || !name || needRoot()) return;
+  const text = await FS.text('대본/' + ((S.sfile || {})[name] || name + '.txt'));
+  if (text == null) return toast('대본을 못 읽었어요', true);
+  const ep = safe(name);
+  // 묶는 방식: 이 대본으로 녹화한 기록이 있으면 그때 방식을 따름(줄 번호가 어긋나지 않게)
+  let mode = LS('group_' + ep) || LS('groupDefault') || 'line';
+  const rec = (await FS.text('녹화/' + ep + '/녹화기록.jsonl')) || '';
+  const lastRec = rec.trim().split('\n').reverse().map(l => { try { return JSON.parse(l); } catch (e) { return null; } }).find(r => r);
+  if (lastRec && !LS('group_' + ep)) mode = lastRec.group || 'line';   // 직접 고른 방식이 있으면 그것이 먼저
+  S.group = String(mode); $('selGroup').value = S.group;
+  const p = parseScript(text, S.group);
+  S.ep = ep; S.items = p.items; S.lines = p.lines; LSset('ep', name); S.hasMk = HAS_MK.test(text); S.scriptText = text;
+  S.hi = await hiTakesOf(S.ep); await loadRanges(rec); await buildCover();
+  const firstTodo = S.lines.findIndex(l => !isDone(l));
+  S.idx = firstTodo < 0 ? 0 : firstTodo;
+  const missing = [...new Set(S.lines.map(l => l.scene).filter(s => s && !S.scenes[s]))];
+  if (missing.length) toast('대본에 적힌 장면이 아직 없어요: ' + missing.join(', ') + ' — 설정에서 같은 이름으로 만들어 주세요', true);
+  renderList(); render();
+}
+
+// ======================= 프롬프터 =======================
+function renderList() {
+  const box = $('list');
+  // 같은 대본이면 목록을 새로 만들지 않고 바뀐 줄만 고침(줄이 많아도 버튼 반응이 빠르게)
+  if (box._items === S.items && box._els) {
+    for (const [it, d] of box._els) {
+      const n = markOf(it), cls = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (it.i === S.idx ? 'cur' : '');
+      if (d.className !== cls) d.className = cls;
+      if (d._n !== n) { d._n = n; d.firstChild.textContent = n; d.firstChild.title = coverTip(it); }
+    }
+    const cur = $('L' + S.idx); if (cur) listCenter(cur);
+    return;
+  }
+  box.innerHTML = ''; box._items = S.items; box._els = [];
+  for (const it of S.items) {
+    const d = document.createElement('div');
+    if (it.text === undefined) { d.className = 'sec'; d.textContent = it.sec + (it.scene ? '  · 장면 ' + it.scene : ''); }
+    else {
+      const n = markOf(it);
+      d.className = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (it.i === S.idx ? 'cur' : '');
+      d.innerHTML = `<span class="tk" title="${esc(coverTip(it))}">${n}</span>${it.id} ${esc(it.clean)}`;
+      d.onclick = e => {
+        if (e.target.classList.contains('tk') && !S.takes[it.id] && S.cover[it.id]) return toast(coverTip(it));
+        if (e.target.classList.contains('tk') && S.takes[it.id]) {   // ✔ 누르면 그 줄 다시 듣기
+          if (S.state === 'rec') stopRecQuiet();
+          return playLine(it.i);
+        }
+        if (S.state === 'idle') { S.idx = it.i; renderList(); render(); }
+      };
+      d.id = 'L' + it.i; d._n = n; box._els.push([it, d]);
+    }
+    box.appendChild(d);
+  }
+  const cur = $('L' + S.idx); if (cur) listCenter(cur);
+}
+function esc(s) { return s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+// ---- 낭독 표시 (컬러 텔레프롬프터와 같은 기호) ----
+const MSYM = { '/': 'sl', '//': 'sl', '∨': 'pz', '↗': 'up', '↘': 'dn', '→': 'fl', '»': 'fm' };
+const SP = (c, x) => `<span class="${c}">${x}</span>`;
+function firstBig(x, c) {
+  const m = x.match(/[가-힣A-Za-z0-9]/);
+  if (!m || x.slice(0, m.index + 1).includes('&')) return SP(c + 'w', x);
+  return SP(c + 'w', x.slice(0, m.index) + SP(c, x[m.index]) + x.slice(m.index + 1));
+}
+function marks(line) {
+  const mm = line.trim().match(/^[(（](느낌[^)）]*)[)）]$/);
+  if (mm) return SP('mood', esc(mm[1]));
+  let t = esc(line); const codes = [];
+  t = t.replace(/`([^`]*)`/g, (_, c) => { codes.push(c); return `\x00${codes.length - 1}\x00`; });
+  t = t.replace(/(?<!\S)(\/\/|\/)(?!\S)/g, (_, x) => x === '/' ? '\x01' : '\x02');
+  t = t.replace(/\*\*(.+?)\*\*/g, (_, x) => firstBig(x, 's1'));
+  t = t.replace(/\*([^*\s][^*]*?)\*/g, (_, x) => firstBig(x, 's2'));
+  t = t.replace(/__(.+?)__/g, (_, x) => SP('tie', x));
+  t = t.replace(/\[\[(.+?)\]\]/g, (_, x) => SP('slow', x));
+  for (const k of ['∨', '↗', '↘', '→']) t = t.split(k).join(SP(MSYM[k], k));
+  t = t.replace(/»([^\x02]*?)(\s*)(?=\x02|$)/g, (_, a, b) => SP('fast', SP('fm', '»') + a) + b);
+  t = t.replace(/[(（](?!멈춤[)）])([^)）]*)[)）]/g, (_, x) => SP('dir', '(' + x + ')'));
+  t = t.split('(멈춤)').join(SP('pause', '(멈춤)'));
+  t = t.replace(/〔([^〕]*)〕/g, (_, x) => SP('dir', '〔' + x + '〕'));
+  t = t.replace(/\x01/g, SP('sl', '/')).replace(/\x02/g, SP('sl', '//'));
+  t = t.replace(/▶▶|▶/g, m => SP('arrow', m));
+  t = t.replace(/([가-힣])([ː~])/g, (_, a, b) => SP('lv', a + b));   // 길게 읽는 글자
+  t = t.replace(/\x00(\d+)\x00/g, (_, i) => { const c = codes[+i]; return c in MSYM ? SP(MSYM[c], esc(c)) : esc(c); });
+  return t;
+}
+// 표시 없는 대본에 빗금을 화면에만 자동으로 (파일·자막은 그대로)
+const HAS_MK = /(?<!\S)\/{1,2}(?!\S)|\*\*|\[\[|__|[▶∨↗↘»]|\(멈춤\)/;
+const JOINT = /(고|서|는데|은데|던데|면서|지만|니까|더니|다가|자마자|도록|려고|으려고|면|며|아도|어도|해도|라도|든지|거나|느라|길래|는지|은지|을지)[,]?$/;
+function autoMk(line) {
+  if (!S.autoMk || !line || S.hasMk || HAS_MK.test(line) || /^[(（].*[)）]$/.test(line.trim())) return line;
+  const out = [];
+  for (const sn of splitSentences(line)) {
+    const w = sn.split(/\s+/), res = []; let since = 0;
+    for (let k = 0; k < w.length; k++) {
+      res.push(w[k]); since += w[k].length;
+      if (k === w.length - 1) break;
+      const rest = w.slice(k + 1).join('').length, bare = w[k].replace(/["“”’'」』)]+$/, ''), nx = w[k + 1] || '';
+      const end = /[.?!…]$/.test(bare);                       // 따옴표 안 문장 끝
+      const comma = /,$/.test(bare);
+      const joint = JOINT.test(bare) && !/(에서|에게서|부터|까지|에도|라도|이라도|으로|이고)$/.test(bare)
+        && !(/(도|면)$/.test(bare) && /^(되|돼|된|됩|좋|괜찮|안|못)/.test(nx))   // 해도 되는·하면 안 되는 은 붙여 읽기
+        && !(/고$/.test(bare) && /^(있|싶|계|말았|나서|하|했|해)/.test(nx));      // 하고 있다·말고 싶다·뭐라고 했다
+      if (end || (comma && since >= 3 && rest >= 3) || (joint && since >= 8 && rest >= 6)) { res.push('/'); since = 0; }
+    }
+    out.push(res.join(' ') + ' //');
+  }
+  return out.join(' ');
+}
+// 표시를 뺀 맨 글 (자막·기록용)
+function clean(line) {
+  return line.replace(/`([^`]*)`/g, '$1')
+    .replace(/\*\*(.+?)\*\*/g, '$1').replace(/\*([^*\s][^*]*?)\*/g, '$1')
+    .replace(/__(.+?)__/g, '$1').replace(/\[\[(.+?)\]\]/g, '$1')
+    .replace(/[(（][^)）]*[)）]/g, ' ').replace(/〔[^〕]*〕/g, '')
+    .replace(/(^|\s)(["“‘'「『])\s*(?:[∨↗↘→»]\s*)+/g, '$1$2').replace(/▶▶|▶|[∨↗↘→»]/g, ' ').replace(/(?<!\S)(\/\/|\/)(?!\S)/g, ' ').replace(/[ː~]/g, '')
+    .replace(/\s+/g, ' ').replace(/\s+([,.?!…」』])/g, '$1').trim();
+}
+function render() {
+  const L = S.lines, i = S.idx, l = L[i];
+  if (!l) { $('cur').textContent = S.lines.length ? '끝까지 다 읽었어요. 수고하셨습니다!' : '대본을 고르세요'; ['prev','next1','next2','note','sec'].forEach(k => $(k).textContent = ''); info(); return; }
+  $('sec').textContent = (l.sec || '') + (l.scene ? '  · 장면 ' + l.scene : '');
+  $('prev').innerHTML = L[i - 1] ? marks(autoMk(L[i - 1].text)) : '';
+  $('note').innerHTML = l.note ? l.note.split('  ').map(marks).join('  ') : '';
+  $('cur').innerHTML = (l.parts || [l.text]).map(x => marks(autoMk(x))).join('<br>');
+  $('next1').innerHTML = L[i + 1] ? marks(autoMk(L[i + 1].text)) : '';
+  $('next2').innerHTML = L[i + 2] ? marks(autoMk(L[i + 2].text)) : '';
+  $('cur').classList.toggle('rec', S.state === 'rec');
+  fitCur();
+  info();
+}
+// 지금 읽을 글이 화면에 다 들어가게 글자를 줄임(설정한 크기의 45%까지)
+function fitCur() {
+  const c = $('cur'), P = $('prompter'), fs = +$('fs').value;
+  c.style.fontSize = '';
+  const cs = getComputedStyle(P), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const others = ['pTop', 'sec', 'prev', 'note', 'next1', 'next2', 'info'].reduce((a, id) => { const e = $(id), st = getComputedStyle(e); return a + e.offsetHeight + parseFloat(st.marginTop) + parseFloat(st.marginBottom); }, 0);
+  const topH = $('pTop').offsetHeight; P.style.setProperty('--ptopH', topH + 'px');
+  const room = Math.max(P.clientHeight * 0.4, P.clientHeight - pad - others - topH - 10);
+  if (c.offsetHeight <= room) return;
+  let lo = Math.ceil(fs * 0.45), hi = fs;   // 반씩 좁혀 찾기(한 칸씩 줄이면 느림)
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; c.style.fontSize = m + 'px'; if (c.offsetHeight > room) hi = m; else lo = m; }
+  c.style.fontSize = lo + 'px';
+}
+window.addEventListener('resize', () => { if (S.lines.length) fitCur(); });
+function info() {
+  const done = S.lines.filter(isDone).length, n = S.lines.length, l = S.lines[S.idx];
+  $('info').textContent = n && l ? `${l.id} · ${Math.min(S.idx + 1, n)} / ${n}` + (S.takes[l.id] ? ` · 이미 ${S.takes[l.id]}번 읽음` : '') : '';
+  const k = n && l ? Math.min(S.idx + 1, n) : 0;
+  $('pbCur').textContent = k ? k : '–'; $('pbTot').textContent = n ? '/ ' + n + ' 줄' : '';
+  $('pbSec').textContent = l ? ((l.sec || '') + (l.scene ? ' · 장면 ' + l.scene : '') || '줄 번호 ' + l.id) : (n ? '끝까지 다 읽었어요' : '대본을 고르세요');
+  $('pbFill').style.width = n ? (k / n * 100).toFixed(1) + '%' : '0';
+  const cv = l && !S.takes[l.id] && S.cover[l.id];
+  const tg = $('pbTag'); tg.className = l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? '✓ 녹화됨' : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
+  $('progTxt').textContent = n ? `녹화 ${done} / ${n}` + (done >= n ? ' · 다 읽었어요!' : '') : '대본을 고르세요';
+  $('progFill').style.width = n ? (done / n * 100).toFixed(1) + '%' : '0';
+  renderKeys();
+}
+// 키·리모컨으로 눌러도 그 버튼이 잠깐 빛나게
+function flashKey(k) {
+  const m = { R: 'r', 'ㄱ': 'r', S: 's', 'ㄴ': 's', P: 'p', 'ㅔ': 'p' }[k] || k;
+  const go = () => { const want = S.state === 'rec' && m === 'Enter' ? ' ' : S.state !== 'rec' && m === ' ' ? 'Enter' : m;
+    const b = document.querySelector(`#keys button[data-k="${want === ' ' ? ' ' : want}"]`); if (!b) return;
+    b.classList.add('flash'); clearTimeout(b._f); b._f = setTimeout(() => b.classList.remove('flash'), 260); };
+  go(); setTimeout(go, 0);   // 버튼이 새로 그려져도 보이게
+}
+// 아래 줄: 지금 할 수 있는 일만 버튼으로 (단축키는 옆에 작게)
+const KEYS = {
+  none: [],
+  idle: [['Enter', '● 녹화 시작', 'go'], ['ArrowLeft', '◀ 앞 줄', 'c-nav'], ['p', '🔊 다시 듣기', 'c-listen', 'P'], ['ArrowRight', '다음 줄 ▶', 'c-nav']],
+  rec: [[' ', '저장하고 다음 줄', 'go', 'Space'], ['r', '↺ 다시 읽기', 'c-retry', 'R'], ['ArrowLeft', '◀ 앞 줄 다시', 'c-prev', '←'], ['ArrowRight', '건너뛰기 ▶', 'c-skip', '→'],
+        ['p', '🔊 다시 듣기', 'c-listen', 'P'], ['s', '■ 저장하고 끝내기', 'c-save', 'S'], ['Escape', '✕ 버리고 멈춤', 'c-quit', 'Esc']],
+  redo: [[' ', '✔ 새로 읽은 걸로 바꾸기', 'go', 'Space'], ['r', '↺ 한 번 더 읽기', 'c-retry w3', 'R'], ['Escape', '✕ 그만두기 (전 녹화 그대로)', 'c-quit w3', 'Esc']],
+};
+function renderKeys() {
+  const st = !S.lines.length ? 'none' : S.state === 'rec' ? (S.redoBack != null ? 'redo' : 'rec') : 'idle';
+  if ($('keys').dataset.st === st) return; $('keys').dataset.st = st;
+  $('keys').innerHTML = st === 'none' ? '<span class="hintTxt">위에서 대본을 고르거나 「＋ 대본 추가」로 넣어 주세요</span>'
+    : KEYS[st].map(([k, label, cls, cap]) => `<button class="kb ${cls || ''}" data-k="${k}">${label}<kbd>${cap || (k === 'Enter' ? 'Enter' : k === 'ArrowLeft' ? '←' : k === 'ArrowRight' ? '→' : k)}</kbd></button>`).join('')
+      + (st === 'idle' ? '<span class="hintTxt">녹화를 시작하면 저장·다시 읽기·끝내기 버튼이 여기 나와요</span>' : '');
+  // 손을 떼기 전, 누르는 순간 바로 움직이게(pointerdown)
+  $('keys').querySelectorAll('button').forEach(b => b.onpointerdown = e => { if (e.button) return; e.preventDefault(); S.lastKey = 0; document.dispatchEvent(new KeyboardEvent('keydown', { key: b.dataset.k, bubbles: true })); });
+}
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', err ? 6000 : 1800);
+}
+
+// ======================= 장치 =======================
+async function listDevices() {
+  const devs = await navigator.mediaDevices.enumerateDevices();
+  const fill = (sel, kind, saved) => {
+    sel.innerHTML = '';
+    devs.filter(d => d.kind === kind).forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId; o.textContent = d.label || ((kind === 'videoinput' ? '카메라 ' : '마이크 ') + (i + 1));
+      if (d.deviceId === saved) o.selected = true;
+      sel.appendChild(o);
+    });
+  };
+  fill($('selCam'), 'videoinput', LS('cam'));
+  fill($('selMic'), 'audioinput', LS('mic'));
+}
+async function openCam() {
+  if (S.state === 'rec') return toast('녹화 중에는 장치를 바꿀 수 없어요', true);
+  if (S.cam) S.cam.getTracks().forEach(t => t.stop());
+  const id = $('selCam').value;
+  S.cam = null;
+  $('stage').classList.toggle('voice', !!S.voiceOnly);
+  if (S.voiceOnly) {   // 목소리만: 카메라를 켜지 않고, 화면은 장면 배경만
+    $('camvid').srcObject = null; $('camerr').classList.remove('open');
+    $('camtag').textContent = `🎙 목소리만 녹음 (캠 꺼짐) → ${S.W}×${S.H}`; return;
+  }
+  const want = { width: { ideal: S.W }, height: { ideal: S.H }, frameRate: { ideal: 30 } };
+  if (OPFS && !id) want.facingMode = 'user';   // 폰은 앞카메라부터
+  try {
+    try { S.cam = await navigator.mediaDevices.getUserMedia({ video: Object.assign({ deviceId: id ? { exact: id } : undefined }, want) }); }
+    catch (e) { if (id && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) S.cam = await navigator.mediaDevices.getUserMedia({ video: want }); else throw e; }
+  } catch (e) { camFail(e); return; }
+  $('camerr').classList.remove('open');
+  S.cam.getVideoTracks()[0].onended = () => camFail({ name: 'Ended' });
+  const cv = $('camvid'); cv.srcObject = S.cam; cv.play().catch(() => {});
+  const vs = S.cam.getVideoTracks()[0].getSettings();
+  $('camtag').textContent = `카메라 ${vs.width}×${vs.height} ${Math.round(vs.frameRate || 0)}fps → 녹화 ${S.W}×${S.H}`;
+}
+function camFail(e) {
+  const why = {
+    NotAllowedError: '카메라 사용이 막혀 있어요. ① 주소창 왼쪽 자물쇠(또는 카메라 아이콘) → 카메라 「허용」 ② 윈도우라면 시작 → 설정 → 개인정보 및 보안 → 카메라 → 「카메라 액세스」와 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기. 그다음 「카메라 다시 켜기」.',
+    NotReadableError: '카메라를 열 수 없어요. ① 이 앱이 열린 다른 탭이나 OBS·줌·카카오톡·카메라 앱을 닫기 ② 윈도우 설정 → 개인정보 및 보안 → 카메라 → 「데스크톱 앱이 카메라에 액세스하도록 허용」 켜기 ③ 노트북 카메라 가림막·카메라 끄기 키(F키) 확인. 그다음 「카메라 다시 켜기」.',
+    NotFoundError: '연결된 카메라를 찾지 못했어요. 웹캠 선을 확인하세요.',
+    Ended: '카메라 연결이 끊겼어요. 선을 확인하고 「카메라 다시 켜기」를 누르세요.',
+  }[e.name] || ('카메라를 열 수 없어요 (' + e.name + (e.message ? ': ' + e.message : '') + ')');
+  $('camerrMsg').textContent = why; $('camerr').classList.add('open');
+  $('camtag').textContent = '카메라 없음';
+}
+// ======================= 마이크 소리 (OBS 필터처럼) =======================
+// 순서: 마이크 → 저음 자르기 → 노이즈 게이트 → 음량 → EQ(4밴드) → 컴프레서 → 리미터 → (녹화·소리 막대·헤드폰)
+const MF_DEF = {
+  gain:  { on: 1, db: 0 },
+  hpf:   { on: 0, hz: 80 },
+  gate:  { on: 0, open: -45, close: -51, range: -15, hold: 300, release: 250 },
+  ns:    { on: 0 }, agc: { on: 0 },
+  eq:    { on: 0, low: 0, mud: 0, pres: 0, air: 0 },
+  comp:  { on: 0, thr: -18, ratio: 2, attack: 15, release: 250, makeup: 0 },
+  lim:   { on: 0, thr: -1 },
+};
+const MF_VER = 2;   // 2: 기본을 '원음 그대로'로 바꾼 판 — 그 전 판에서 저장한 필터는 한 번 원음으로 되돌림
+const MF_PRESET = {
+  raw:   { gain: { on: 1, db: 0 }, hpf: { on: 0 }, gate: { on: 0 }, ns: { on: 0 }, agc: { on: 0 }, eq: { on: 0 }, comp: { on: 0 }, lim: { on: 0 } },
+  quiet: { gain: { on: 1, db: 0 }, hpf: { on: 1, hz: 70 }, gate: { on: 0 }, ns: { on: 0 }, agc: { on: 0 }, eq: { on: 0, low: 0, mud: 0, pres: 0, air: 0 }, comp: { on: 1, thr: -18, ratio: 2, attack: 15, release: 250, makeup: 1 }, lim: { on: 1, thr: -1 } },
+  noisy: { gain: { on: 1, db: 0 }, hpf: { on: 1, hz: 100 }, gate: { on: 1, open: -42, close: -48, range: -15, hold: 300, release: 250 }, ns: { on: 0 }, agc: { on: 0 }, eq: { on: 0, low: 0, mud: 0, pres: 0, air: 0 }, comp: { on: 1, thr: -18, ratio: 2, attack: 15, release: 250, makeup: 1 }, lim: { on: 1, thr: -1 } },
+  radio: { gain: { on: 1, db: 0 }, hpf: { on: 1, hz: 80 }, gate: { on: 0 }, ns: { on: 0 }, agc: { on: 0 }, eq: { on: 1, low: 1, mud: -2, pres: 2, air: 1.5 }, comp: { on: 1, thr: -20, ratio: 3, attack: 10, release: 200, makeup: 3 }, lim: { on: 1, thr: -1 } },
+};
+// 화면에 그릴 필터 목록: [키, 이름, 설명, [ [값키, 이름, 최소, 최대, 단위, 간격] ... ] ]
+const MF_UI = [
+  ['gain', '음량 (게인)', '소리 막대가 노란색 근처까지 오게', [['db', '음량', -20, 20, 'dB', 0.5]]],
+  ['hpf', '저음 자르기', '웅웅·책상 울림·에어컨 소리', [['hz', '기준', 40, 200, 'Hz', 5]]],
+  ['gate', '노이즈 게이트', '말 안 할 때 숨소리·잡음을 줄임', [['open', '열림 문턱', -70, -10, 'dB', 1], ['close', '닫힘 문턱', -76, -16, 'dB', 1], ['range', '줄이는 양', -60, -6, 'dB', 1], ['hold', '버티는 시간', 0, 1000, 'ms', 10], ['release', '닫히는 속도', 10, 1000, 'ms', 10]]],
+  ['ns', '잡음 억제', '브라우저 잡음 제거 (목소리가 조금 뭉개질 수 있어요)', []],
+  ['eq', 'EQ (음색)', '목소리 색을 바꿈', [['low', '저음 120Hz', -12, 12, 'dB', 0.5], ['mud', '웅웅함 350Hz', -12, 12, 'dB', 0.5], ['pres', '또렷함 3kHz', -12, 12, 'dB', 0.5], ['air', '공기감 10kHz', -12, 12, 'dB', 0.5]]],
+  ['comp', '컴프레서', '작은 소리와 큰 소리 차이를 줄임', [['thr', '문턱', -60, 0, 'dB', 1], ['ratio', '비율', 1, 20, ':1', 0.5], ['attack', '어택', 1, 100, 'ms', 1], ['release', '릴리스', 20, 1000, 'ms', 10], ['makeup', '키우기', 0, 20, 'dB', 0.5]]],
+  ['lim', '리미터', '이 크기 넘는 소리는 눌러서 찢어지지 않게', [['thr', '최대', -12, 0, 'dB', 0.5]]],
+  ['agc', '자동 음량', '브라우저가 음량을 알아서 맞춤 (보통은 끄는 게 좋아요)', []],
+];
+const GATE_SRC = `class G extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return ['on','open','close','range','hold','release'].map(n => ({ name: n, defaultValue: 0 })); }
+  constructor() { super(); this.env = 0; this.g = 1; this.hold = 0; this.isOpen = true; this.t = 0; this.pk = 0; }
+  process(inp, out, p) {
+    const i = inp[0] && inp[0][0], o = out[0][0]; if (!i) return true;
+    let pk = this.pk;
+    for (let n = 0; n < i.length; n++) { const a = Math.abs(i[n]); if (a > pk) pk = a; }
+    if (!p.on[0]) { o.set(i); this.isOpen = true; this.g = 1; }
+    else {
+      const op = 10 ** (p.open[0] / 20), cl = 10 ** (p.close[0] / 20), fl = 10 ** (p.range[0] / 20);
+      const holdN = p.hold[0] / 1000 * sampleRate, up = (1 - fl) / (0.004 * sampleRate), dn = (1 - fl) / (Math.max(10, p.release[0]) / 1000 * sampleRate);
+      for (let n = 0; n < i.length; n++) {
+        const a = Math.abs(i[n]); this.env = a > this.env ? a : this.env * 0.9993;
+        if (this.env > op) { this.isOpen = true; this.hold = holdN; }
+        else if (this.hold > 0) this.hold--;
+        else if (this.env < cl) this.isOpen = false;
+        const tg = this.isOpen ? 1 : fl;
+        this.g = tg > this.g ? Math.min(tg, this.g + up) : Math.max(tg, this.g - dn);
+        o[n] = i[n] * this.g;
+      }
+    }
+    this.pk = pk; this.t += i.length;
+    if (this.t > sampleRate / 20) { this.port.postMessage({ pk: this.pk, open: this.isOpen }); this.t = 0; this.pk = 0; }
+    return true;
+  }
+}
+registerProcessor('hanjul-gate', G);`;
+let limTrim, rawAn, actx, gainNode, analyser, meterBuf, micSrc, hpfNode, gateNode, eqNodes, compNode, makeNode, limNode, monNode, mfIn = { pk: 0, open: true };
+S.mf = JSON.parse(JSON.stringify(MF_DEF)); S.mfByMic = {};
+function mfMerge(base, over) { const o = JSON.parse(JSON.stringify(base)); for (const k in over || {}) o[k] = Object.assign(o[k] || {}, over[k]); return o; }
+async function buildAudio() {
+  actx = new AudioContext({ sampleRate: 48000 });
+  hpfNode = actx.createBiquadFilter(); hpfNode.type = 'highpass'; hpfNode.Q.value = 0.707;
+  try {
+    await actx.audioWorklet.addModule(URL.createObjectURL(new Blob([GATE_SRC], { type: 'text/javascript' })));
+    gateNode = new AudioWorkletNode(actx, 'hanjul-gate', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    gateNode.port.onmessage = e => { mfIn = e.data; };
+  } catch (e) { gateNode = null; console.warn('gate', e); }
+  gainNode = actx.createGain();
+  eqNodes = [['lowshelf', 120, 0.7], ['peaking', 350, 1], ['peaking', 3000, 1], ['highshelf', 10000, 0.7]].map(([t, f, q]) => { const b = actx.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; });
+  compNode = actx.createDynamicsCompressor(); makeNode = actx.createGain();
+  limNode = actx.createDynamicsCompressor(); limNode.knee.value = 0; limNode.ratio.value = 20; limNode.attack.value = 0.001; limNode.release.value = 0.05;
+  monNode = actx.createGain();
+  analyser = actx.createAnalyser(); analyser.fftSize = 2048; meterBuf = new Float32Array(analyser.fftSize);
+  S.audioOut = actx.createMediaStreamDestination();
+  const chain = [hpfNode, gateNode, gainNode, ...eqNodes, compNode, makeNode, limNode].filter(Boolean);
+  for (let k = 0; k < chain.length - 1; k++) chain[k].connect(chain[k + 1]);
+  limTrim = actx.createGain(); limNode.connect(limTrim);
+  limTrim.connect(analyser); limTrim.connect(S.audioOut); limTrim.connect(monNode); monNode.connect(actx.destination);
+}
+async function openMic() {
+  if (S.state === 'rec') return toast('녹화 중에는 장치를 바꿀 수 없어요', true);
+  if (S.mic) S.mic.getTracks().forEach(t => t.stop());
+  const id = $('selMic').value;
+  try {
+    S.mic = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: id ? { exact: id } : undefined, echoCancellation: false, noiseSuppression: !!S.mf.ns.on, autoGainControl: !!S.mf.agc.on, channelCount: 1, sampleRate: 48000 } });
+  } catch (e) { return toast(e.name === 'NotReadableError' ? '다른 곳에서 마이크를 쓰고 있어요. 이 앱이 열린 다른 탭이나 녹음 프로그램을 닫아 주세요' : '마이크를 열 수 없어요. 주소창 왼쪽 자물쇠에서 마이크를 허용해 주세요 (' + e.name + ')', true); }
+  if (!actx) await buildAudio();
+  if (micSrc) micSrc.disconnect();
+  micSrc = actx.createMediaStreamSource(S.mic); micSrc.connect(hpfNode);
+  if (!rawAn) { rawAn = actx.createAnalyser(); rawAn.fftSize = 4096; rawAn.smoothingTimeConstant = 0; }
+  micSrc.connect(rawAn);
+  if (!S.rawOut) S.rawOut = actx.createMediaStreamDestination();   // 시험 녹음의 '필터 전' 소리
+  micSrc.connect(S.rawOut);
+  // 마이크마다 따로 저장한 설정이 있으면 그걸로
+  S.micName = (S.mic.getAudioTracks()[0] || {}).label || '마이크'; $('mfMicName').textContent = '지금 마이크: ' + S.micName + (S.mfByMic[S.micName] ? ' · 이 마이크에 저장된 설정을 쓰는 중' : '');
+  const mine = S.mfByMic[S.micName];
+  if (mine && JSON.stringify(mine) !== JSON.stringify(S.mf)) {
+    const reopen = !!mine.ns.on !== !!S.mf.ns.on || !!mine.agc.on !== !!S.mf.agc.on;
+    S.mf = mfMerge(MF_DEF, mine); buildMicUI(); LSset('micfx', JSON.stringify(S.mf));
+    if (reopen && !S._reopening) { S._reopening = true; await openMic(); S._reopening = false; return; }
+  }
+  applyMicFx();
+}
+// 필터 값을 소리에 반영
+function applyMicFx() {
+  const m = S.mf; S.abr = +$('selAbr').value || 192000;
+  if (!actx) return;
+  const T = actx.currentTime, set = (prm, v) => prm.setTargetAtTime(v, T, 0.02);
+  set(gainNode.gain, m.gain.on ? 10 ** (m.gain.db / 20) : 1);
+  set(hpfNode.frequency, m.hpf.on ? m.hpf.hz : 10);
+  if (gateNode) { const P = gateNode.parameters; P.get('on').value = m.gate.on ? 1 : 0; P.get('open').value = m.gate.open; P.get('close').value = Math.min(m.gate.close, m.gate.open); P.get('range').value = m.gate.range; P.get('hold').value = m.gate.hold; P.get('release').value = m.gate.release; }
+  ['low', 'mud', 'pres', 'air'].forEach((k, j) => set(eqNodes[j].gain, m.eq.on ? m.eq[k] : 0));
+  // 브라우저 컴프레서는 몰래 소리를 키움(자동 메이크업 ≈ 0.6 × 줄어드는 양). 그만큼 빼서, 문턱 아래 소리는 원래 크기 그대로 두고 '키우기'만 우리가 정한 만큼
+  if (m.comp.on) { compNode.threshold.value = m.comp.thr; compNode.ratio.value = m.comp.ratio; compNode.attack.value = m.comp.attack / 1000; compNode.release.value = m.comp.release / 1000; compNode.knee.value = 0; set(makeNode.gain, 10 ** ((m.comp.makeup - autoMakeup(m.comp.thr, m.comp.ratio)) / 20)); }
+  else { compNode.threshold.value = 0; compNode.ratio.value = 1; compNode.knee.value = 0; set(makeNode.gain, 1); }
+  limNode.threshold.value = m.lim.on ? m.lim.thr : 0; limNode.ratio.value = m.lim.on ? 20 : 1;
+  set(limTrim.gain, 10 ** (-(m.lim.on ? autoMakeup(m.lim.thr, 20) : 0) / 20));
+  set(monNode.gain, $('micMon').checked ? 1 : 0);
+  if (actx.state === 'suspended') actx.resume();
+}
+function autoMakeup(thr, ratio) { return -0.6 * thr * (1 - 1 / ratio); }
+// 저장: 이 컴퓨터(localStorage)와 작업 폴더(마이크설정.json) 둘 다 — 바꾸는 즉시
+let mfSaveT;
+function saveMicFx() {
+  if (S.micName) S.mfByMic[S.micName] = JSON.parse(JSON.stringify(S.mf));
+  LSset('micfx', JSON.stringify(S.mf)); LSset('mfByMic', JSON.stringify(S.mfByMic)); LSset('abr', $('selAbr').value);
+  clearTimeout(mfSaveT); mfSaveT = setTimeout(() => { if (FS.root) FS.write('마이크설정.json', JSON.stringify({ 판: MF_VER, 필터: S.mf, 음질: +$('selAbr').value, 마이크별: S.mfByMic }, null, 1)).catch(() => {}); }, 400);
+}
+async function loadMicFxFromFolder() {
+  try { const t = await FS.text('마이크설정.json'); if (!t) { saveMicFx(); return; } const j = JSON.parse(t);
+    const needReopen = (!!(j.필터 && j.필터.ns && j.필터.ns.on) !== !!S.mf.ns.on) || (!!(j.필터 && j.필터.agc && j.필터.agc.on) !== !!S.mf.agc.on);
+    if ((j.판 || 1) < MF_VER) { j.필터 = MF_PRESET.raw; j.마이크별 = {}; }
+    S.mf = mfMerge(MF_DEF, j.필터); if (j.음질) $('selAbr').value = String(j.음질);
+    if (j.마이크별) { S.mfByMic = j.마이크별; LSset('mfByMic', JSON.stringify(S.mfByMic)); if (S.micName && S.mfByMic[S.micName]) S.mf = mfMerge(MF_DEF, S.mfByMic[S.micName]); }
+    LSset('micfx', JSON.stringify(S.mf)); buildMicUI(); applyMicFx(); if (needReopen && S.mic) openMic();
+  } catch (e) {}
+}
+function fmtV(v, u) { return (u === 'dB' && v > 0 ? '+' : '') + (Math.round(v * 10) / 10) + (u === ':1' ? ':1' : ' ' + u); }
+function buildMicUI() {
+  $('mfList').innerHTML = MF_UI.map(([k, name, desc, ps]) => `<div class="mfF ${S.mf[k].on ? '' : 'off'}" data-f="${k}">
+    <label class="mfH"><input type="checkbox" ${S.mf[k].on ? 'checked' : ''}> <span style="white-space:nowrap">${name}</span> <small>${desc}</small></label>
+    ${ps.map(([pk, pn, lo, hi, u, st]) => `<div class="row"><span>${pn}</span><input type="range" data-p="${pk}" min="${lo}" max="${hi}" step="${st}" value="${S.mf[k][pk]}"><span class="v">${fmtV(S.mf[k][pk], u)}</span></div>`).join('')}
+  </div>`).join('');
+  $('mfList').querySelectorAll('.mfF').forEach(box => {
+    const k = box.dataset.f, spec = MF_UI.find(x => x[0] === k);
+    box.querySelector('.mfH input').onchange = e => {
+      S.mf[k].on = e.target.checked ? 1 : 0; box.classList.toggle('off', !e.target.checked); saveMicFx();
+      if (k === 'ns' || k === 'agc') openMic(); else applyMicFx();
+    };
+    box.querySelectorAll('input[type=range]').forEach(r => r.oninput = () => {
+      const pk = r.dataset.p, u = spec[3].find(x => x[0] === pk)[4]; S.mf[k][pk] = +r.value; r.nextElementSibling.textContent = fmtV(+r.value, u);
+      if (k === 'gate' && pk === 'open' && S.mf.gate.close > S.mf.gate.open) { S.mf.gate.close = S.mf.gate.open - 6; buildMicUI(); }
+      applyMicFx(); saveMicFx();
+    });
+  });
+}
+function usePreset(name) {
+  const before = { ns: S.mf.ns.on, agc: S.mf.agc.on };
+  S.mf = mfMerge(MF_DEF, MF_PRESET[name]); buildMicUI(); saveMicFx();
+  if (before.ns !== S.mf.ns.on || before.agc !== S.mf.agc.on) openMic(); else applyMicFx();
+  toast('마이크 소리: ' + { raw: '원음 그대로', quiet: '조용한 방', noisy: '시끄러운 방', radio: '방송 목소리' }[name]);
+}
+// 설정 칸 안의 입력 막대(필터 전 소리)와 게이트 상태
+function mfLiveLoop() {
+  if ($('micDet').open && gateNode) {
+    const db = 20 * Math.log10(mfIn.pk || 1e-9);
+    $('mfIn').style.width = Math.max(0, Math.min(100, (db + 80) / 80 * 100)) + '%';
+    $('mfInDb').textContent = db < -90 ? '-∞' : db.toFixed(0);
+    const gl = $('mfGateLine'); gl.style.display = S.mf.gate.on ? 'block' : 'none'; gl.style.left = ((S.mf.gate.open + 80) / 80 * 100) + '%';
+    const g = $('mfGate'); g.textContent = !S.mf.gate.on ? '게이트 꺼짐' : mfIn.open ? '게이트 열림 (소리 나감)' : '게이트 닫힘 (줄이는 중)';
+    g.className = 'mfGate' + (S.mf.gate.on ? (mfIn.open ? ' open' : ' shut') : '');
+  }
+  requestAnimationFrame(mfLiveLoop);
+}
+// ---- 자동 설정: 3초 조용히(잡음 재기) + 8초 읽기(목소리 재기) → 필터 값 정하기 ----
+const AUTO_SAY = ['그날 저녁, 시어머니는 아무 말 없이 봉투 하나를 식탁 위에 올려놓으셨어요.', '저는 그 통장을 펼쳐 보고 한참 동안 아무 말도 못 했습니다.', '법원에서 온 등기 우편을 받은 건, 바로 그다음 날 아침이었어요.'];
+function qtl(a, q) { const b = [...a].sort((x, y) => x - y); return b.length ? b[Math.min(b.length - 1, Math.max(0, Math.round(q * (b.length - 1))))] : -100; }
+async function mfMeasure(sec, onTick) {
+  const buf = new Float32Array(rawAn.fftSize), fq = new Float32Array(rawAn.frequencyBinCount), fr = [];
+  const t0 = performance.now();
+  while (performance.now() - t0 < sec * 1000) {
+    rawAn.getFloatTimeDomainData(buf);
+    let pk = 0, sum = 0; for (const v of buf) { const a = Math.abs(v); if (a > pk) pk = a; sum += v * v; }
+    rawAn.getFloatFrequencyData(fq);
+    fr.push({ pk: 20 * Math.log10(pk || 1e-9), rms: 10 * Math.log10(sum / buf.length || 1e-12), fq: Float32Array.from(fq) });
+    onTick && onTick(sec - (performance.now() - t0) / 1000);
+    await new Promise(r => setTimeout(r, 50));
+  }
+  return fr;
+}
+function bandDb(frames, lo, hi) {   // 고른 프레임들의 이 주파수 구간 평균 세기
+  const bin = actx.sampleRate / rawAn.fftSize; let s = 0, n = 0;
+  for (const f of frames) for (let k = Math.ceil(lo / bin); k <= Math.floor(hi / bin); k++) { s += 10 ** (f.fq[k] / 10); n++; }
+  return 10 * Math.log10(s / Math.max(1, n) || 1e-12);
+}
+async function mfAuto() {
+  if (S.state === 'rec') return toast('녹화 중에는 못 해요', true);
+  if (!S.mic || !rawAn) return toast('마이크가 아직 안 열렸어요', true);
+  const btn = $('mfAutoBtn'); if (btn.classList.contains('on')) return;
+  btn.classList.add('on'); $('mfAutoRes').innerHTML = ''; if (actx.state === 'suspended') await actx.resume();
+  const msg = $('mfAutoMsg'), keep = msg.innerHTML;
+  // 브라우저 잡음 제거·자동 음량은 끈 채로 재야 마이크 본래 소리를 알 수 있음
+  const hadNs = S.mf.ns.on, hadAgc = S.mf.agc.on;
+  if (hadNs || hadAgc) { S.mf.ns.on = 0; S.mf.agc.on = 0; await openMic(); }
+  try {
+    btn.textContent = '1/2 조용히 해 주세요';
+    const quiet = await mfMeasure(3, r => { msg.innerHTML = `<span class="say">🤫 아무 말 하지 말고 ${Math.ceil(r)}초만 조용히…</span>평소 녹화할 때처럼 앉아 계세요. 방 잡음을 재요.`; });
+    const line = AUTO_SAY[Math.floor(Math.random() * AUTO_SAY.length)];
+    btn.textContent = '2/2 평소처럼 읽어 주세요';
+    const voice = await mfMeasure(8, r => { msg.innerHTML = `<span class="say">🎙 “${line}”</span>녹화할 때 목소리·거리 그대로 읽어 주세요 · ${Math.ceil(r)}초 · 다 읽으면 한 번 더 읽어도 돼요`; });
+    // ---- 계산 ----
+    const nPk = qtl(quiet.map(f => f.pk), 0.9), nRms = qtl(quiet.map(f => f.rms), 0.5);
+    const vf = voice.filter(f => f.pk > nPk + 10);
+    if (vf.length < 25) throw new Error('목소리가 잘 안 들렸어요. 마이크에 조금 더 가까이 대고 다시 해 주세요');
+    const vPk = qtl(vf.map(f => f.pk), 0.95), vMax = Math.max(...vf.map(f => f.pk)), vLowPk = qtl(vf.map(f => f.pk), 0.1), vMed = qtl(vf.map(f => f.rms), 0.5);
+    const snr = vMed - nRms, R = x => Math.round(x * 2) / 2, C = (x, a, b) => Math.max(a, Math.min(b, x));
+    // 기본은 원음 그대로. 디지털로 키우거나 다듬으면 좋은 마이크 소리가 오히려 나빠짐 → 정말 문제가 있을 때만 하나씩
+    const m = mfMerge(MF_DEF, MF_PRESET.raw);
+    // 음량: 너무 작을 때만(꼭대기가 -24dB 아래) 조금 키움. 큰 건 마이크 자체 게인으로 줄여야 해서 여기선 안 줄임
+    m.gain = { on: 1, db: vPk < -24 ? R(C(-12 - vPk, 0, 12)) : 0 };
+    // 저음 자르기: 방 잡음에 웅웅거리는 저음(100Hz 아래)이 뚜렷할 때만, 낮게
+    const lowShare = bandDb(quiet, 20, 100) - bandDb(quiet, 100, 4000);
+    m.hpf = { on: lowShare > 10 && nRms > -62 ? 1 : 0, hz: 70 };
+    // 노이즈 게이트: 방 잡음과 작은 목소리 사이
+    const gap = vLowPk - nPk;
+    // 방이 충분히 조용하면(-60dB 아래) 게이트를 켜지 않음 — 켜면 말끝·숨이 잘려 더 어색해짐
+    if (nRms > -50 && gap >= 12) { const open = Math.round(C(nPk + Math.max(4, gap * 0.35), nPk + 3, vLowPk - 6)); m.gate = { on: 1, open, close: open - 8, range: -15, hold: 350, release: 300 }; }
+    else m.gate = { on: 0, open: -45, close: -51, range: -15, hold: 300, release: 250 };
+    m.ns = { on: 0 }; m.agc = { on: 0 };   // 브라우저 잡음 제거는 목소리를 뭉개서 자동으로는 안 켬
+    // 컴프레서: 큰 소리만 살짝(2:1) 누름. 보통 크기 목소리는 그대로
+    m.comp.on = 0; m.lim.on = 0;   // 크기 맞추기는 영상 내보내기에서 한 번에 함(-14 LUFS)
+    // EQ: 목소리 음색(웅웅함·또렷함·공기감)을 보통 목소리와 비교해 살짝만
+    const mud = bandDb(vf, 250, 500), pres = bandDb(vf, 2000, 5000), air = bandDb(vf, 8000, 12000), low = bandDb(vf, 80, 200);
+    const eq = { on: 0, low: 0, mud: 0, pres: 0, air: 0 };
+    if (mud - pres > 24) { eq.mud = -2; eq.pres = 2.5; } else if (mud - pres < 10) eq.pres = -2;
+    if (pres - air > 22) eq.air = 2;
+    if (low - mud > 4) eq.low = -2;
+    m.eq = { on: 0, low: 0, mud: 0, pres: 0, air: 0 };   // 음색은 마이크마다 원래 소리가 제일 자연스러워서 자동으로는 안 바꿈
+    S.mf = m; buildMicUI(); saveMicFx(); await openMic(); applyMicFx();
+    // ---- 결과 알려 주기 ----
+    const lines = [
+      `방 잡음 ${Math.round(nRms)}dB · 목소리 ${Math.round(vMed)}dB · 차이 <b>${Math.round(snr)}dB</b> ${snr >= 40 ? '(아주 조용한 방 👍)' : snr >= 30 ? '(좋아요)' : snr >= 20 ? '(조금 시끄러워요)' : '(시끄러워요)'}`,
+      [m.gain.db ? `음량 ${fmtV(m.gain.db, 'dB')} (소리가 작아서)` : '', m.hpf.on ? '저음 자르기 70Hz (방에 웅웅 소리가 있어서)' : '', m.gate.on ? `게이트 ${m.gate.open}dB (방이 시끄러워서)` : ''].filter(Boolean).join(' · ') || '<b>필터 없이 원음 그대로가 제일 좋아요</b> — 마이크 소리가 깨끗해서 손댈 게 없어요',
+    ];
+    if (vMax > -1) lines.push('<span class="warn">⚠ 목소리가 마이크에서 이미 찢어질 만큼 커요. 마이크 자체 게인(MOTIV 등)을 낮추거나 조금 떨어져서 다시 해 주세요.</span>');
+    if (vPk < -36) lines.push('<span class="warn">⚠ 마이크로 들어오는 소리가 많이 작아요. 마이크 자체 게인을 올리면 잡음이 덜 커져요.</span>');
+    if (snr < 20) lines.push('<span class="warn">⚠ 방 잡음이 커요. 에어컨·선풍기·컴퓨터 팬을 끄거나 마이크를 입에 더 가까이 하면 훨씬 좋아져요.</span>');
+    $('mfAutoRes').innerHTML = '✔ <b>' + esc(S.micName) + '</b> 에 맞춰 저장했어요<br>' + lines.join('<br>') + '<br>아래 「5초 시험 녹음」으로 전·후를 들어 보세요. 마음에 안 들면 값을 직접 바꿔도 돼요.';
+    msg.innerHTML = keep; toast('점검 끝 — 이 마이크에 저장했어요');
+  } catch (e) {
+    if (hadNs || hadAgc) { S.mf.ns.on = hadNs; S.mf.agc.on = hadAgc; await openMic(); }
+    msg.innerHTML = keep; $('mfAutoRes').innerHTML = '<span class="warn">' + esc(e.message) + '</span>';
+  }
+  btn.classList.remove('on'); btn.textContent = '✨ 내 마이크 점검하기';
+}
+// 5초 시험 녹음: 필터 전(마이크 그대로)과 필터 후(녹화에 들어가는 소리)를 같이 녹음해 비교
+async function mfTest() {
+  if (S.state === 'rec') return toast('녹화 중에는 시험 녹음을 못 해요', true);
+  if (!S.mic || !S.audioOut) return toast('마이크가 아직 안 열렸어요', true);
+  const btn = $('mfRec'); if (btn.classList.contains('on')) return;
+  const mime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus') ? 'audio/webm;codecs=opus' : '';
+  const mk = st => { const r = new MediaRecorder(new MediaStream(st.getAudioTracks()), mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : {}); const c = []; r.ondataavailable = e => e.data.size && c.push(e.data); r.start(); return { r, c }; };
+  const A = mk(S.rawOut.stream), B = mk(S.audioOut.stream);
+  btn.classList.add('on'); $('mfPlay').style.display = 'none';
+  for (let t = 5; t > 0; t--) { $('mfRecMsg').textContent = `녹음 중… ${t}초 (평소처럼 읽어 보세요)`; await new Promise(r => setTimeout(r, 1000)); }
+  const stop = x => new Promise(r => { x.r.onstop = r; x.r.stop(); });
+  await Promise.all([stop(A), stop(B)]);
+  for (const [el, x] of [[$('mfA'), A], [$('mfB'), B]]) { if (el._u) URL.revokeObjectURL(el._u); el._u = URL.createObjectURL(new Blob(x.c, { type: x.r.mimeType })); el.src = el._u; }
+  btn.classList.remove('on'); $('mfPlay').style.display = ''; $('mfRecMsg').textContent = '둘을 번갈아 들어 보세요. 필터를 바꾸고 다시 녹음해도 돼요';
+}
+function meterLoop() {
+  if (analyser) {
+    analyser.getFloatTimeDomainData(meterBuf);
+    let pk = 0, sum = 0;
+    for (const v of meterBuf) { const a = Math.abs(v); if (a > pk) pk = a; sum += v * v; }
+    const db = 20 * Math.log10(Math.sqrt(sum / meterBuf.length) || 1e-9), pdb = 20 * Math.log10(pk || 1e-9);
+    const bar = $('meterbar'); bar.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
+    bar.style.background = pdb > -1 ? '#e53935' : db > -12 ? '#fbc02d' : '#43a047';
+    $('meterdb').textContent = (db < -90 ? '-∞' : db.toFixed(0)) + ' dB' + (pdb > -1 ? '  소리 너무 큼 — 마이크 음량을 낮추세요' : '');
+  }
+  requestAnimationFrame(meterLoop);
+}
+function applyQuality() {
+  const q = $('selQ').value; LSset('q', q);
+  [S.W, S.H] = q === '720' ? [1280, 720] : [1920, 1080];
+  $('out').width = S.W; $('out').height = S.H; S.outStream = null;
+}
+
+// ======================= 합성 (WebGL2) =======================
+const VS = `#version 300 es
+in vec2 p; out vec2 uv;
+void main(){ uv = vec2(p.x*0.5+0.5, 0.5-p.y*0.5); gl_Position = vec4(p,0.,1.); }`;
+const FS_SRC = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform sampler2D uCam, uBg;
+uniform vec4 uRect, uCrop; uniform float uFlip;
+uniform float uKeyOn, uSim, uSmooth, uSpill, uSolid; uniform vec2 uKey; uniform int uSpillCh;
+uniform float uBright, uContrast, uSat, uTemp;
+uniform int uBgMode; uniform vec3 uBgColor; uniform vec2 uBgFit; uniform float uBgBright, uBgLod, uHasBg, uHasCam, uMask;
+vec2 cuv(vec2 c){ return vec2(uFlip > .5 ? 1.-c.x : c.x, c.y); }
+vec2 cbcr(vec3 c){ return vec2(-.168736*c.r-.331264*c.g+.5*c.b, .5*c.r-.418688*c.g-.081312*c.b); }
+vec3 blurCam(vec2 p){
+  vec3 s = vec3(0.); float r = exp2(uBgLod) / 1080.;
+  for (int i=-2;i<=2;i++) for (int j=-2;j<=2;j++) s += textureLod(uCam, cuv(clamp(p + vec2(float(i)*.5625, float(j))*r, 0., 1.)), uBgLod).rgb;
+  return s / 25.;
+}
+vec3 cc(vec3 c){
+  c += uBright; c = (c-.5)*uContrast+.5;
+  float l = dot(c, vec3(.299,.587,.114)); c = mix(vec3(l), c, uSat);
+  c.r += uTemp*.08; c.b -= uTemp*.08;
+  return clamp(c, 0., 1.);
+}
+void main(){
+  vec2 p = uv; vec3 bg;
+  if (uBgMode == 0) bg = uHasBg > .5 ? texture(uBg, (p-.5)*uBgFit+.5).rgb : vec3(0.);
+  else if (uBgMode == 1) bg = uBgColor;
+  else bg = uHasCam > .5 ? blurCam(p) : vec3(0.);
+  bg *= uBgBright;
+  vec2 c = (p - uRect.xy) / uRect.zw;
+  float a = 0.; vec3 fg = vec3(0.);
+  if (uHasCam > .5 && c.x >= uCrop.x && c.y >= uCrop.y && c.x <= 1.-uCrop.z && c.y <= 1.-uCrop.w) {
+    fg = texture(uCam, cuv(c)).rgb; a = 1.;
+    if (uKeyOn > .5) {
+      float d = distance(cbcr(fg), uKey);
+      a = smoothstep(uSim, uSim + uSmooth, d);
+      a = clamp(a / max(.02, 1. - uSolid), 0., 1.);   // 속 채우기: 반쯤 투명한 곳(초록빛이 비친 셔츠·얼굴)을 꽉 채움
+      float other = uSpillCh == 1 ? max(fg.r, fg.b) : uSpillCh == 2 ? max(fg.r, fg.g) : max(fg.g, fg.b);
+      float ch = uSpillCh == 1 ? fg.g : uSpillCh == 2 ? fg.b : fg.r;
+      float sup = mix(ch, min(ch, other), uSpill);
+      if (uSpillCh == 1) fg.g = sup; else if (uSpillCh == 2) fg.b = sup; else fg.r = sup;
+    }
+    fg = cc(fg);
+  }
+  o = uMask > .5 ? vec4(vec3(a), 1.) : vec4(mix(bg, fg, a), 1.);
+}`;
+const G = { gl: null, u: {}, camTex: null, bgTex: null, bgImg: null, bgReady: false, bgIsVideo: false, bgURL: null };
+function initGL() {
+  const gl = $('out').getContext('webgl2', { premultipliedAlpha: false });
+  if (!gl) throw new Error('WebGL2 없음');
+  G.gl = gl;
+  const sh = (t, src) => { const s = gl.createShader(t); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS_SRC)); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+  gl.useProgram(pr);
+  const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ['uCam','uBg','uRect','uCrop','uFlip','uKeyOn','uSim','uSmooth','uSpill','uSolid','uKey','uSpillCh','uBright','uContrast','uSat','uTemp','uBgMode','uBgColor','uBgFit','uBgBright','uBgLod','uHasBg','uHasCam','uMask'])
+    G.u[n] = gl.getUniformLocation(pr, n);
+  const mk = mip => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
+  G.camTex = mk(true); G.bgTex = mk(false);
+  gl.uniform1i(G.u.uCam, 0); gl.uniform1i(G.u.uBg, 1);
+}
+const hex2rgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
+function keyParams() {
+  const [r, g, b] = hex2rgb(S.sc.key.color);
+  return { cbcr: [-.168736 * r - .331264 * g + .5 * b, .5 * r - .418688 * g - .081312 * b], ch: g >= r && g >= b ? 1 : b >= r ? 2 : 0 };
+}
+function camRect() {
+  const v = $('camvid'), ar = (v.videoWidth && v.videoHeight) ? v.videoWidth / v.videoHeight : 16 / 9;
+  const c = S.sc.cam, w = c.scale, h = c.scale * (16 / 9) / ar;
+  return [c.x - w / 2, c.y - h / 2, w, h];
+}
+function draw() {
+  const gl = G.gl; if (!gl) return;
+  const v = $('camvid'), sc = S.sc, u = G.u;
+  const hasCam = v.readyState >= 2 && v.videoWidth > 0;
+  gl.viewport(0, 0, S.W, S.H);
+  if (hasCam) {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, G.camTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, v);
+    gl.generateMipmap(gl.TEXTURE_2D);   // 매 프레임 새로 만든다. 흐림 모드에서만 만들면 다른 모드에서 옛 화면이 겹쳐 보임(유령)
+  }
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.bgTex);
+  if (G.bgReady && G.bgIsVideo && G.bgImg.readyState >= 2) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G.bgImg);
+  let fit = [1, 1];
+  if (G.bgReady) { const bw = G.bgImg.videoWidth || G.bgImg.naturalWidth, bh = G.bgImg.videoHeight || G.bgImg.naturalHeight, A = 16 / 9, B = bw / bh; fit = B > A ? [A / B, 1] : [1, B / A]; }
+  const r = camRect(), k = keyParams();
+  gl.uniform4f(u.uRect, ...r);
+  gl.uniform4f(u.uCrop, sc.cam.cropL, sc.cam.cropT, sc.cam.cropR, sc.cam.cropB);
+  gl.uniform1f(u.uFlip, sc.cam.flip ? 1 : 0);
+  gl.uniform1f(u.uKeyOn, sc.key.on ? 1 : 0);
+  gl.uniform1f(u.uSim, sc.key.sim / 100 * 0.5);
+  gl.uniform1f(u.uSmooth, Math.max(0.002, sc.key.smooth / 100 * 0.3));
+  gl.uniform1f(u.uSpill, sc.key.spill / 100);
+  gl.uniform1f(u.uSolid, (sc.key.solid ?? 60) / 100 * 0.95);
+  gl.uniform2f(u.uKey, ...k.cbcr); gl.uniform1i(u.uSpillCh, k.ch);
+  gl.uniform1f(u.uBright, sc.cc.bright); gl.uniform1f(u.uContrast, sc.cc.contrast); gl.uniform1f(u.uSat, sc.cc.sat); gl.uniform1f(u.uTemp, sc.cc.temp);
+  gl.uniform1i(u.uBgMode, { file: 0, color: 1, blur: 2 }[sc.bg.mode] ?? 2);
+  gl.uniform3f(u.uBgColor, ...hex2rgb(sc.bg.color)); gl.uniform2f(u.uBgFit, ...fit);
+  gl.uniform1f(u.uBgBright, sc.bg.bright); gl.uniform1f(u.uBgLod, sc.bg.blur);
+  gl.uniform1f(u.uHasBg, G.bgReady ? 1 : 0); gl.uniform1f(u.uHasCam, hasCam ? 1 : 0);
+  gl.uniform1f(u.uMask, S.showMask && S.state !== 'rec' ? 1 : 0);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+// 다시 듣기 창이 열려 있는 동안(녹화 중 아님)은 캠 합성·배경 영상을 쉼 — 느린 컴퓨터에서 다시 듣기 영상이 멈추던 문제(v0.10.2)
+let holdForPlay = false;
+function loop() {
+  const hold = S.state !== 'rec' && $('play').classList.contains('open');
+  if (hold !== holdForPlay) {
+    holdForPlay = hold; const bv = $('bgvid'), cv = $('camvid');
+    if (hold) { bv.pause(); cv.pause(); }
+    else { if (G.bgIsVideo && G.bgReady) bv.play().catch(() => {}); if (cv.srcObject) cv.play().catch(() => {}); }
+  }
+  if (!hold) draw();
+  requestAnimationFrame(loop);
+}
+setInterval(() => { if (document.hidden && S.state === 'rec') draw(); }, 33);
+
+async function loadBg(file) {
+  G.bgReady = false;
+  const bv = $('bgvid'); bv.pause(); bv.removeAttribute('src');
+  if (G.bgURL) { URL.revokeObjectURL(G.bgURL); G.bgURL = null; }
+  if (!file || !FS.root) return;
+  let f; try { f = await FS.file('배경/' + file); } catch (e) { return toast('배경 파일이 없어요: ' + file, true); }
+  const url = G.bgURL = URL.createObjectURL(f);
+  if (/\.(mp4|webm)$/i.test(file)) {
+    G.bgIsVideo = true; G.bgImg = bv; bv.src = url;
+    bv.onloadeddata = () => { G.bgReady = true; bv.play(); };
+  } else {
+    G.bgIsVideo = false;
+    const im = new Image(); im.onload = () => {
+      const gl = G.gl; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, G.bgTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im);
+      G.bgImg = im; G.bgReady = true;
+    };
+    im.onerror = () => toast('배경 파일을 못 읽었어요: ' + file, true);
+    im.src = url;
+  }
+}
+
+// ======================= 설정 패널 =======================
+const pct = v => Math.round(v * 100) + '%';
+const CTRL = [
+  ['카메라 위치·크기', [
+    ['cam.scale', '크기', 0.2, 3, 0.01, pct],
+    ['cam.x', '가로 위치', -0.5, 1.5, 0.005, v => Math.round(v * 100)],
+    ['cam.y', '세로 위치', -0.5, 1.5, 0.005, v => Math.round(v * 100)],
+    ['cam.cropT', '위 자르기', 0, 0.5, 0.005, pct],
+    ['cam.cropB', '아래 자르기', 0, 0.5, 0.005, pct],
+    ['cam.cropL', '왼쪽 자르기', 0, 0.5, 0.005, pct],
+    ['cam.cropR', '오른쪽 자르기', 0, 0.5, 0.005, pct],
+    ['cam.flip', '좌우 뒤집기', 'check'],
+  ], [['가운데로', () => { S.sc.cam.x = .5; S.sc.cam.y = .5; }], ['위치·크기 초기화', () => { S.sc.cam = clone(DEFAULT_SCENE.cam); }]],
+   '미리보기를 끌면 카메라가 움직이고, 마우스 휠로 크기가 바뀌어요(설정이 열려 있을 때).'],
+  ['크로마키 (초록 빼기)', [
+    ['key.on', '켜기', 'check'],
+    ['key.color', '뺄 색', 'color'],
+    ['key.sim', '유사도', 0, 100, 1, v => v],
+    ['key.smooth', '부드러움', 0, 100, 1, v => v],
+    ['key.solid', '속 채우기', 0, 100, 1, v => v],
+    ['key.spill', '초록 번짐 줄이기', 0, 100, 1, v => v],
+  ], [['미리보기에서 색 찍기', () => startPick()], ['누끼 확인 (흑백)', () => { S.showMask = !S.showMask; toast(S.showMask ? '흰색 = 보이는 곳, 검정 = 빠지는 곳. 사람은 전부 흰색, 초록 천은 전부 검정이어야 해요. 한 번 더 누르면 돌아가요' : '누끼 확인 끔'); }], ['크로마키 초기화', () => { S.sc.key = clone(DEFAULT_SCENE.key); }]],
+   '크로마키는 몸 뒤 전체에 초록 천이 있을 때만 켜세요. 맞추는 순서: ① 색 찍기로 초록 천을 누름 ② 누끼 확인을 켬 ③ 천에 회색 얼룩이 남으면 유사도를 올리고, 사람(셔츠·얼굴·머리)에 회색이 보이면 유사도를 내리고 속 채우기를 올림 ④ 사람은 전부 흰색, 천은 전부 검정이 되면 누끼 확인을 끔. 사람이 반투명해 유령처럼 보이면 속 채우기를 올리세요. 천과 몸 사이를 한 걸음 이상 띄우면 초록빛이 덜 비칩니다. 초록 옷은 같이 빠집니다.'],
+  ['배경', [
+    ['bg.mode', '종류', 'select', [['blur', '카메라 화면 흐리게'], ['file', '그림·영상 파일'], ['color', '단색']]],
+    ['bg.file', '파일', 'bgselect'],
+    ['bg.color', '단색', 'color'],
+    ['bg.blur', '흐림 정도', 0, 6, 0.1, v => v.toFixed(1)],
+    ['bg.bright', '배경 밝기', 0.2, 1.5, 0.01, pct],
+  ], [['배경 파일 가져오기', () => $('bgfile').click()], ['배경 초기화', () => { S.sc.bg = clone(DEFAULT_SCENE.bg); loadBg(''); }]],
+   '작업 폴더의 배경 폴더에 직접 넣어도 됩니다(jpg png webp mp4 webm). 크로마키를 켜야 배경이 사람 뒤로 들어갑니다. 카메라를 줄이면 남는 자리에도 배경이 보입니다. \'카메라 화면 흐리게\'는 크로마키를 끄고 카메라를 줄였을 때 남는 자리를 채우는 용도예요(사람 뒤만 흐리게 하지는 못해요).'],
+  ['색 보정 (카메라)', [
+    ['cc.bright', '밝기', -0.3, 0.3, 0.01, v => Math.round(v * 100)],
+    ['cc.contrast', '대비', 0.5, 1.5, 0.01, pct],
+    ['cc.sat', '채도', 0, 2, 0.01, pct],
+    ['cc.temp', '색온도', -1, 1, 0.01, v => (v > 0 ? '따뜻 ' : v < 0 ? '차갑 ' : '') + Math.round(Math.abs(v) * 100)],
+  ], [['색 보정 초기화', () => { S.sc.cc = clone(DEFAULT_SCENE.cc); }]]],
+];
+const getP = (o, p) => p.split('.').reduce((a, k) => a[k], o);
+const setP = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+function buildPanel() {
+  const box = $('ctrls'); box.innerHTML = '';
+  for (const [title, rows, btns, hint] of CTRL) {
+    const det = document.createElement('details'); det.open = false;
+    det.innerHTML = `<summary>${title}</summary>`;
+    for (const [path, label, a, b, step, fmt] of rows) {
+      const row = document.createElement('div'); row.className = 'row';
+      let inp;
+      if (a === 'check') { inp = document.createElement('input'); inp.type = 'checkbox'; }
+      else if (a === 'color') { inp = document.createElement('input'); inp.type = 'color'; }
+      else if (a === 'select') { inp = document.createElement('select'); b.forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; inp.appendChild(o); }); }
+      else if (a === 'bgselect') { inp = document.createElement('select'); inp.id = 'bgsel'; }
+      else { inp = document.createElement('input'); inp.type = 'range'; inp.min = a; inp.max = b; inp.step = step; }
+      inp.dataset.path = path;
+      const val = document.createElement('span'); val.className = 'v';
+      inp.oninput = () => {
+        const v = inp.type === 'checkbox' ? inp.checked : inp.type === 'range' ? parseFloat(inp.value) : inp.value;
+        setP(S.sc, path, v); if (fmt) val.textContent = fmt(v);
+        if (path === 'bg.file' || path === 'bg.mode') loadBg(S.sc.bg.mode === 'file' ? S.sc.bg.file : '');
+        sceneChanged();
+      };
+      inp._fmt = fmt; inp._val = val;
+      const lab = document.createElement('span'); lab.textContent = label;
+      row.append(lab, inp, val); det.appendChild(row);
+    }
+    if (btns) { const bd = document.createElement('div'); bd.className = 'btns'; btns.forEach(([t, fn]) => { const bt = document.createElement('button'); bt.textContent = t; bt.onclick = () => { fn(); syncPanel(); sceneChanged(); }; bd.appendChild(bt); }); det.appendChild(bd); }
+    if (hint) { const h = document.createElement('div'); h.className = 'hint'; h.textContent = hint; det.appendChild(h); }
+    box.appendChild(det);
+  }
+  const f = document.createElement('input'); f.type = 'file'; f.id = 'bgfile'; f.hidden = true; f.accept = '.jpg,.jpeg,.png,.webp,.mp4,.webm';
+  f.onchange = async () => {
+    const file = f.files[0]; f.value = ''; if (!file || needRoot()) return;
+    const name = safe(file.name); if (!BG_RE.test(name)) return toast('그림(jpg png webp)이나 영상(mp4 webm)만 됩니다', true);
+    await FS.write('배경/' + name, file);
+    await loadBgList(); S.sc.bg.file = name; S.sc.bg.mode = 'file'; loadBg(name); syncPanel(); sceneChanged(); toast('배경 가져옴: ' + name);
+  };
+  box.appendChild(f);
+}
+async function loadBgList() {
+  const sel = $('bgsel'); if (!sel || !FS.root) return;
+  const names = await FS.list('배경', BG_RE);
+  sel.innerHTML = '<option value="">— 없음 —</option>';
+  names.forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+  sel.value = S.sc.bg.file || '';
+}
+function syncPanel() {
+  document.querySelectorAll('#ctrls [data-path]').forEach(inp => {
+    const v = getP(S.sc, inp.dataset.path);
+    if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v;
+    if (inp._fmt) inp._val.textContent = inp._fmt(v);
+  });
+  $('pScene').textContent = S.scene;
+}
+
+// ======================= 장면 =======================
+function normScene(s) { return Object.assign(clone(DEFAULT_SCENE), ...['cam', 'key', 'bg', 'cc'].map(g => ({ [g]: Object.assign(clone(DEFAULT_SCENE[g]), (s || {})[g]) }))); }
+async function loadScenes() {
+  let data = {};
+  try { data = JSON.parse((await FS.text('장면.json')) || '{}'); } catch (e) { toast('장면.json 을 읽지 못해 기본 장면으로 시작해요', true); }
+  S.scenes = {}; for (const k in data) S.scenes[k] = normScene(data[k]);
+  if (!Object.keys(S.scenes).length) S.scenes = { '기본': clone(DEFAULT_SCENE) };
+  fillSceneSel();
+  applyScene(S.scenes[LS('scene')] ? LS('scene') : Object.keys(S.scenes)[0]);
+}
+function fillSceneSel() {
+  const sel = $('selScene'); sel.innerHTML = '';
+  Object.keys(S.scenes).forEach(n => { const o = document.createElement('option'); o.value = o.textContent = n; sel.appendChild(o); });
+  sel.value = S.scene;
+}
+function applyScene(name) {
+  if (!S.scenes[name]) return false;
+  S.scene = name; S.sc = S.scenes[name]; LSset('scene', name);
+  $('selScene').value = name;
+  loadBg(S.sc.bg.mode === 'file' ? S.sc.bg.file : '');
+  if ($('bgsel')) $('bgsel').value = S.sc.bg.file || '';
+  syncPanel();
+  return true;
+}
+function sceneChanged() { clearTimeout(S.saveTimer); S.saveTimer = setTimeout(saveScenes, 600); }
+async function saveScenes() { if (FS.root) await FS.write('장면.json', JSON.stringify(S.scenes, null, 1)); }
+
+$('selScene').onchange = e => { if (S.state === 'rec') { e.target.value = S.scene; return toast('녹화 중에는 장면을 바꿀 수 없어요. 대본에 【구간 | 장면=이름】으로 적으면 자동으로 바뀝니다', true); } applyScene(e.target.value); };
+$('scNew').onclick = () => {
+  const n = (prompt('새 장면 이름 (지금 설정을 복사합니다)', S.scene + ' 2') || '').trim();
+  if (!n) return; if (S.scenes[n]) return toast('같은 이름이 있어요', true);
+  S.scenes[n] = clone(S.sc); fillSceneSel(); applyScene(n); saveScenes();
+};
+$('scRename').onclick = () => {
+  const n = (prompt('장면 새 이름', S.scene) || '').trim();
+  if (!n || n === S.scene) return; if (S.scenes[n]) return toast('같은 이름이 있어요', true);
+  S.scenes[n] = S.scenes[S.scene]; delete S.scenes[S.scene]; fillSceneSel(); applyScene(n); saveScenes();
+};
+$('scDel').onclick = () => {
+  if (Object.keys(S.scenes).length < 2) return toast('장면이 하나뿐이라 지울 수 없어요', true);
+  if (!confirm(`'${S.scene}' 장면을 지울까요?`)) return;
+  delete S.scenes[S.scene]; fillSceneSel(); applyScene(Object.keys(S.scenes)[0]); saveScenes();
+};
+$('scReset').onclick = () => {
+  if (S.state === 'rec') return;
+  if (!confirm(`'${S.scene}' 장면의 설정(위치·크로마키·배경·색 보정)을 모두 처음 상태로 되돌릴까요?\n카메라·마이크·화질 같은 장치 설정은 그대로입니다.`)) return;
+  S.scenes[S.scene] = clone(DEFAULT_SCENE); applyScene(S.scene); saveScenes(); toast('이 장면을 처음 상태로 되돌렸어요');
+};
+$('scExport').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: 'hanjul-rec', version: VERSION, scenes: S.scenes }, null, 1)], { type: 'application/json' }));
+  a.download = '장면_내보내기.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast('배경 파일은 따로 함께 보내 주세요(장면에는 배경 파일 이름만 들어 있어요)');
+};
+$('scImport').onclick = () => $('scFile').click();
+$('scFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const j = JSON.parse(await f.text()); const sc = j.scenes || j; let n = 0;
+    for (const k in sc) { let name = k; while (S.scenes[name]) name += ' (가져옴)'; S.scenes[name] = normScene(sc[k]); n++; }
+    fillSceneSel(); applyScene(S.scene); saveScenes(); toast(`장면 ${n}개 가져옴`);
+  } catch (err) { toast('장면 파일을 읽을 수 없어요', true); }
+};
+
+// 미리보기 조작: 끌기 = 이동, 휠 = 크기, 색 찍기
+function stageXY(e) { const r = $('out').getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; }
+function startPick() { S.pick = true; $('stage').classList.add('pick'); toast('미리보기에서 초록 천을 누르세요 (취소는 Esc)'); }
+const pickCv = document.createElement('canvas');
+$('stage').addEventListener('mousedown', e => {
+  if (S.state === 'rec') return;
+  const [px, py] = stageXY(e);
+  if (S.pick) {
+    S.pick = false; $('stage').classList.remove('pick');
+    const v = $('camvid'); if (!v.videoWidth) return;
+    const [rx, ry, rw, rh] = camRect();
+    let cx = (px - rx) / rw, cy = (py - ry) / rh;
+    if (cx < 0 || cy < 0 || cx > 1 || cy > 1) return toast('카메라 화면 안을 눌러 주세요', true);
+    if (S.sc.cam.flip) cx = 1 - cx;
+    pickCv.width = v.videoWidth; pickCv.height = v.videoHeight;
+    const g = pickCv.getContext('2d', { willReadFrequently: true }); g.drawImage(v, 0, 0);
+    const X = Math.round(cx * v.videoWidth), Y = Math.round(cy * v.videoHeight);
+    const d = g.getImageData(Math.max(0, X - 4), Math.max(0, Y - 4), 9, 9).data;
+    let r = 0, gg = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; n++; }
+    const h = x => Math.round(x / n).toString(16).padStart(2, '0');
+    const R = r / n / 255, Gc = gg / n / 255, B = b / n / 255;
+    const chroma = Math.hypot(-.168736 * R - .331264 * Gc + .5 * B, .5 * R - .418688 * Gc - .081312 * B);
+    if (chroma < 0.12) return toast('누른 곳의 색이 너무 흐려서(흰색·회색·검정·살색 계열) 뺄 수 없어요. 초록 천을 눌러 주세요. 이런 색을 빼면 사람까지 투명해져요.', true);
+    S.sc.key.color = '#' + h(r) + h(gg) + h(b); S.sc.key.on = true;
+    syncPanel(); sceneChanged(); toast('뺄 색: ' + S.sc.key.color);
+    return;
+  }
+  if (!$('panel').classList.contains('open')) return;
+  const sx = S.sc.cam.x, sy = S.sc.cam.y; $('stage').classList.add('drag');
+  const mv = ev => { const [qx, qy] = stageXY(ev); S.sc.cam.x = +(sx + qx - px).toFixed(4); S.sc.cam.y = +(sy + qy - py).toFixed(4); syncPanel(); };
+  const up = () => { $('stage').classList.remove('drag'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); sceneChanged(); };
+  addEventListener('mousemove', mv); addEventListener('mouseup', up);
+});
+$('stage').addEventListener('wheel', e => {
+  if (S.state === 'rec' || !$('panel').classList.contains('open')) return;
+  e.preventDefault();
+  S.sc.cam.scale = Math.min(3, Math.max(0.2, +(S.sc.cam.scale * (e.deltaY < 0 ? 1.03 : 1 / 1.03)).toFixed(4)));
+  syncPanel(); sceneChanged();
+}, { passive: false });
+
+// ======================= 녹화 =======================
+function pickMime() {
+  const c = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm'];
+  S.mime = c.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+  S.ext = S.mime.startsWith('video/mp4') ? 'mp4' : 'webm';
+}
+function outStream() {
+  if (!S.outStream) S.outStream = $('out').captureStream(30);
+  const a = S.audioOut ? S.audioOut.stream.getAudioTracks() : [];
+  return new MediaStream([...S.outStream.getVideoTracks(), ...a]);
+}
+function mkRec(stream) {
+  const rec = new MediaRecorder(stream, { mimeType: S.mime || undefined, videoBitsPerSecond: S.H >= 1080 ? 10_000_000 : 6_000_000, audioBitsPerSecond: S.abr || 192_000 });
+  const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.start(1000); return { rec, chunks };
+}
+function startLine(i) {
+  if (needRoot()) return;
+  if (!S.cam && !S.voiceOnly) return toast('카메라가 아직 안 열렸어요. 캠 없이 하려면 「🎙 캠 없이 목소리만 녹음」을 켜세요', true);
+  if (S.voiceOnly && !S.audioOut) return toast('마이크가 안 열렸어요. 주소창 왼쪽 자물쇠에서 마이크를 허용해 주세요', true);
+  const line = S.lines[i];
+  if (!line) { S.idx = S.lines.length; stopAll(); toast('마지막 줄까지 녹화했어요'); return; }
+  S.idx = i;
+  if (line.scene && line.scene !== S.scene && !applyScene(line.scene)) toast(`장면 '${line.scene}'이 없어서 지금 장면으로 찍어요`, true);
+  const main = mkRec(outStream());
+  const raw = $('saveRaw').checked && S.cam ? mkRec(new MediaStream([...S.cam.getVideoTracks(), ...(S.audioOut ? S.audioOut.stream.getAudioTracks() : [])])) : null;
+  const cur = { main, raw, line, t0: performance.now(), discard: false, scene: S.scene, done: 0 };
+  const fin = () => { if (++cur.done === (raw ? 2 : 1) && !cur.discard) saveTake(cur); };
+  main.rec.onstop = fin; if (raw) raw.rec.onstop = fin;
+  S.cur = cur; S.state = 'rec';
+  $('stage').classList.add('rec');
+  closePanel();
+  $('cur').classList.add('cue'); clearTimeout(S.cueTimer);
+  S.cueTimer = setTimeout(() => $('cur').classList.remove('cue'), 400);
+  renderList(); render();
+}
+function endCurrent(save) {
+  const c = S.cur; if (!c) return;
+  S.cur = null; c.sec = (performance.now() - c.t0) / 1000;
+  const stop = () => { c.main.rec.stop(); if (c.raw) c.raw.rec.stop(); };
+  if (!save) { c.discard = true; stop(); return; }
+  c.prevTake = S.takes[c.line.id];
+  c.take = Math.max(S.takes[c.line.id] || 0, S.hi[c.line.id] || 0) + 1; S.takes[c.line.id] = S.hi[c.line.id] = c.take;   // 번호는 바로 잡아 둠(저장이 겹쳐도 안 꼬이게), _버림에 있는 번호와도 안 겹치게
+  setTimeout(stop, 300);   // 말끝이 잘리지 않게 0.3초 더 받고 닫음
+}
+function stopAll() {
+  endCurrent(false);
+  S.state = 'idle'; $('stage').classList.remove('rec'); $('cur').classList.remove('cue');
+  renderList(); render();
+}
+async function saveTake(c) {
+  const dir = '녹화/' + S.ep + '/', base = `${safe(c.line.id)}_t${c.take}`;
+  const type = S.mime || 'video/webm';
+  try {
+    await FS.write(dir + base + '.' + S.ext, new Blob(c.main.chunks, { type }));
+    if (c.raw) await FS.write(dir + base + '_원본.' + S.ext, new Blob(c.raw.chunks, { type }));
+    FS.append(dir + '녹화기록.jsonl', JSON.stringify({ id: c.line.id, take: c.take, file: base + '.' + S.ext, sec: +c.sec.toFixed(2), scene: c.scene, text: c.line.clean, raw: c.line.text, sec_name: c.line.sec || '', group: S.group || 'line', s0: c.line.s0, s1: c.line.s1, time: new Date().toLocaleString('sv-SE') }) + '\n');
+    S.rng[c.line.id + '_t' + c.take] = { s0: c.line.s0, s1: c.line.s1, group: S.group, n: ++S.rngN, text: c.line.clean };
+    retireOld(S.ep, c.line.id, c.take, c.line);
+    S.recent[c.line.id + '_t' + c.take] = new Blob(c.main.chunks, { type });
+    const ks = Object.keys(S.recent); if (ks.length > 8) delete S.recent[ks[0]];
+    toast(`${c.line.id} 저장 (${c.take}번째, ${c.sec.toFixed(1)}초)`);
+    if (Object.keys(S.cover).length) { await buildCover(); }   // 다른 묶음 녹화와 겹치는 표시 다시 계산
+  } catch (e) {
+    if (S.takes[c.line.id] === c.take) S.takes[c.line.id] = c.prevTake || undefined;
+    toast(`${c.line.id} 저장 실패: ${e.message} — 이 줄을 다시 읽어 주세요`, true);
+  }
+  renderList(); info();
+}
+// ---- 다시 듣기 · 테이크 비교 ----
+// 녹화 폴더에는 줄마다 '쓰는 것' 하나만 두고, 나머지는 _버림 폴더에 둔다. 영상 내보내기는 녹화 폴더 것만 쓴다.
+S.recent = {};   // '줄id_t번호' → blob (방금 저장한 것은 파일을 다시 안 읽고 바로 틂)
+S.hi = {};       // 줄 id → 지금까지 쓴 가장 큰 테이크 번호(_버림 포함) — 새 번호가 겹치지 않게
+const TAKE_RE = id => new RegExp('^' + safe(id).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_t(\\d+)(_원본)?\\.(mp4|webm)$');
+// ---- 묶는 방식이 달라도 이미 녹화한 문장 이어 쓰기 ----
+// S.rng: '줄id_t번호' → { s0, s1 (대본 전체 문장 번호), group, n(녹화 순서), text }
+// S.files: 녹화 폴더에 있는(쓰는) 테이크 '줄id_t번호' → 1
+// S.takes: 지금 묶는 방식의 줄과 문장 범위가 같은 테이크 중 가장 큰 번호
+// S.cover: 지금 방식으로는 녹화 안 했지만 다른 방식 녹화가 덮는 줄 → { all, part, takes: [{id, take}] }
+S.rng = {}; S.rngN = 0; S.files = {}; S.cover = {};
+async function loadRanges(recText) {
+  S.rng = {}; S.rngN = 0; const parsed = {};
+  for (const ln of (recText || '').split('\n')) {
+    let r; try { r = JSON.parse(ln); } catch (e) { continue; } if (!r || !r.id) continue;
+    let s0 = r.s0, s1 = r.s1;
+    if (s0 == null) {   // 예전 기록: 그때 묶는 방식으로 대본을 다시 나눠 문장 범위를 찾음
+      const g = String(r.group || 'line'); if (!parsed[g]) parsed[g] = parseScript(S.scriptText || '', g).lines;
+      const L = parsed[g].find(x => x.id === r.id && (!r.text || x.clean === r.text)); if (L) { s0 = L.s0; s1 = L.s1; }
+    }
+    if (s0 != null) S.rng[r.id + '_t' + r.take] = { s0, s1, group: String(r.group || 'line'), n: ++S.rngN, text: r.text || '' };
+  }
+}
+function sameRange(line, id, take) { const r = S.rng[id + '_t' + take]; return !r || (r.s0 === line.s0 && r.s1 === line.s1); }
+async function buildCover() {
+  S.files = {}; S.takes = {}; S.cover = {};
+  try { for (const f of await FS.list('녹화/' + S.ep)) { const m = f.match(/^(.+?)_t(\d+)\.(mp4|webm)$/); if (m) S.files[m[1] + '_t' + m[2]] = 1; } } catch (e) {}
+  const byId = {}; for (const l of S.lines) byId[l.id] = l;
+  const own = new Set(), others = [];
+  for (const k of Object.keys(S.files)) {
+    const m = k.match(/^(.+)_t(\d+)$/), id = m[1], take = +m[2], L = byId[id], r = S.rng[k];
+    if (L && sameRange(L, id, take)) { S.takes[id] = Math.max(S.takes[id] || 0, take); continue; }
+    if (r) others.push({ id, take, s0: r.s0, s1: r.s1, n: r.n, group: r.group });
+  }
+  for (const l of S.lines) if (S.takes[l.id]) for (let s = l.s0; s <= l.s1; s++) own.add(s);
+  // 문장 순서대로 걸어가며, 지금 방식 녹화가 없는 자리를 다른 방식 녹화(최근 것 먼저)로 채움
+  const startAt = {}; for (const t of others) (startAt[t.s0] = startAt[t.s0] || []).push(t);
+  for (const k in startAt) startAt[k].sort((a, b) => b.n - a.n);
+  const lastS = S.lines.length ? S.lines[S.lines.length - 1].s1 : 0, covered = {};
+  for (let p = 1; p <= lastS;) {
+    if (own.has(p)) { p++; continue; }
+    const c = (startAt[p] || []).find(t => { for (let s = t.s0; s <= t.s1; s++) if (own.has(s)) return false; return true; });
+    if (!c) { p++; continue; }
+    for (let s = c.s0; s <= c.s1; s++) covered[s] = c;
+    p = c.s1 + 1;
+  }
+  for (const l of S.lines) {
+    if (S.takes[l.id]) continue;
+    const by = []; let k = 0;
+    for (let s = l.s0; s <= l.s1; s++) { const c = covered[s]; if (c) { k++; if (!by.includes(c)) by.push(c); } }
+    if (k) S.cover[l.id] = { all: k === l.s1 - l.s0 + 1, part: k < l.s1 - l.s0 + 1, takes: by };
+  }
+}
+const isDone = l => !!(S.takes[l.id] || (S.cover[l.id] && S.cover[l.id].all));
+function markOf(l) { if (S.takes[l.id]) return '✔' + S.takes[l.id]; const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
+function coverTip(l) {
+  const c = !S.takes[l.id] && S.cover[l.id]; if (!c) return '';
+  const g = [...new Set(c.takes.map(t => GROUP_NAMES[t.group] || t.group))].join('·');
+  return (c.all ? `'${g}'(으)로 이미 녹화한 문장이에요` : `일부 문장만 '${g}'(으)로 녹화돼 있어요`) + ' — 영상 내보내기에 그대로 들어가요. 지금 방식으로 다시 녹화하면 그게 먼저 쓰여요';
+}
+// 영상 내보내기용: 고른 줄 범위를 실제로 이을 테이크 차례로
+function exportPlan(lines) {
+  const out = [], used = new Set();
+  for (const L of lines) {
+    if (S.takes[L.id]) { out.push(Object.assign({}, L, { take: S.takes[L.id] })); continue; }
+    const c = S.cover[L.id];
+    if (c) for (const t of c.takes) {
+      const key = t.id + '_t' + t.take; if (used.has(key)) continue; used.add(key);
+      const r = S.rng[key] || {}, txt = r.text || L.clean;
+      out.push(Object.assign({}, L, { id: t.id, take: t.take, clean: txt, cleanParts: splitSentences(txt), s0: t.s0, s1: t.s1 }));
+    }
+    if (!c || !c.all) out.push(Object.assign({}, L, { take: null }));
+  }
+  return out;
+}
+async function hiTakesOf(ep) {
+  const out = Object.assign({}, await takesOf(ep));
+  try { for (const f of await FS.list('녹화/' + ep + '/_버림')) { const m = f.match(/^(.+?)_t(\d+)(?:_원본)?\.(mp4|webm)$/); if (m) out[m[1]] = Math.max(out[m[1]] || 0, +m[2]); } } catch (e) {}
+  return out;
+}
+// 이 줄의 테이크들: [{ take, ext, trash }] 새 것부터
+async function takeList(id) {
+  const re = TAKE_RE(id), out = new Map();
+  const scan = async (parts, trash) => { try { const d = await FS.dir(parts); for await (const [n, h] of d.entries()) { const m = h.kind === 'file' && n.match(re); if (m && !m[2] && !out.has(+m[1])) out.set(+m[1], { take: +m[1], ext: m[3], trash, h }); } } catch (e) {} };
+  await scan(['녹화', S.ep], false); await scan(['녹화', S.ep, '_버림'], true);
+  const line = S.lines.find(l => l.id === id);   // 다른 묶는 방식으로 녹화한 같은 번호는 빼고
+  return [...out.values()].filter(t => !line || sameRange(line, id, t.take)).sort((a, b) => b.take - a.take);
+}
+async function takeBlob(id, t) { return S.recent[id + '_t' + t.take] || await t.h.getFile(); }
+async function moveFile(h, to) {
+  if (h.move) { try { await h.move(to); return; } catch (e) {} }
+  const w = await (await to.getFileHandle(h.name, { create: true })).createWritable(); await w.write(await h.getFile()); await w.close();
+  const from = await FS.dir(['녹화', S.ep]); try { await from.removeEntry(h.name); } catch (e) { await (await from.getDirectoryHandle('_버림')).removeEntry(h.name); }
+}
+// 고른 테이크를 녹화 폴더로, 나머지는 _버림으로 (지우는 파일 없음)
+async function useTake(id, take) {
+  const d = await FS.dir(['녹화', S.ep]), tr = await d.getDirectoryHandle('_버림', { create: true }), re = TAKE_RE(id);
+  const line = S.lines.find(l => l.id === id);
+  for await (const [n, h] of d.entries()) { const m = h.kind === 'file' && n.match(re); if (m && +m[1] !== take && (!line || sameRange(line, id, +m[1]))) await moveFile(h, tr); }
+  for await (const [n, h] of tr.entries()) { const m = h.kind === 'file' && n.match(re); if (m && +m[1] === take) await moveFile(h, d); }
+  S.takes[id] = take; S.files[id + '_t' + take] = 1; await buildCover(); renderList(); info();
+}
+function stopRecQuiet() { if (S.redoBack != null) { S.idx = S.redoBack; S.redoBack = null; } endCurrent(false); S.state = 'idle'; $('stage').classList.remove('rec'); $('cur').classList.remove('cue'); renderList(); render(); }
+function playLast() {
+  // 지금 줄에 녹화가 있으면 그 줄, 없으면 바로 앞 줄(방금 읽은 줄)
+  let i = S.idx; if (!S.lines[i] || !S.takes[S.lines[i].id]) i = S.idx - 1;
+  while (i >= 0 && !S.takes[S.lines[i].id]) i--;
+  if (i < 0) return toast('아직 들을 녹화가 없어요', true);
+  playLine(i);
+}
+async function playLine(i) {
+  const line = S.lines[i]; if (!line) return;
+  // 막 저장 중이면(0.3초 더 받고 닫는 중) 잠깐 기다림
+  let list = [];
+  for (let t = 0; t < 15; t++) { list = await takeList(line.id); if (list.some(x => x.take === S.takes[line.id]) || S.recent[line.id + '_t' + S.takes[line.id]]) break; await new Promise(r => setTimeout(r, 120)); }
+  const cur = S.takes[line.id];
+  if (!list.some(x => x.take === cur) && S.recent[line.id + '_t' + cur]) list.unshift({ take: cur, trash: false });
+  if (!list.length) return toast(`${line.id} 녹화 파일을 못 찾았어요`, true);
+  S.playLine = i; S.playList = list.slice(0, 4);
+  $('playText').textContent = line.clean;
+  openModal('play');
+  await pickPlay(cur);
+}
+// 듣는 창: 테이크 버튼들 + 「이걸로 쓰기」
+async function pickPlay(take) {
+  const line = S.lines[S.playLine], cur = S.takes[line.id], L = S.playList;
+  const t = L.find(x => x.take === take) || L[0]; S.playTake = t.take;
+  $('playTakes').innerHTML = L.length < 2 ? '' : L.map((x, k) =>
+    `<button data-t="${x.take}" class="${x.take === t.take ? 'on' : ''}">▶ ${k === 0 ? '새 것' : '전 것'} ✓${x.take}${x.take === cur ? ' <small>지금 쓰는 것</small>' : ''}</button>`).join('');
+  $('playTakes').querySelectorAll('button').forEach(b => b.onclick = () => pickPlay(+b.dataset.t));
+  $('playUse').style.display = t.take !== cur ? '' : 'none';
+  $('playTitle').textContent = `${line.id} · ✓${t.take}` + (t.take === cur ? ' (영상에 쓰는 것)' : ' (안 쓰는 것)');
+  const v = $('playVid'); if (v._url) URL.revokeObjectURL(v._url);
+  try { v._url = URL.createObjectURL(await takeBlob(line.id, t)); } catch (e) { return toast('파일을 못 읽었어요: ' + e.message, true); }
+  v.src = v._url; v.currentTime = 0; v.play().catch(() => {});
+}
+async function usePlay() {
+  const line = S.lines[S.playLine], t = S.playTake; if (!line || t == null) return;
+  try { await useTake(line.id, t); toast(`${line.id} 은 ✓${t} 으로 영상에 들어가요 · 다른 건 _버림 폴더에 있어요`); }
+  catch (e) { return toast('바꾸지 못했어요: ' + e.message, true); }
+  S.playList = await takeList(line.id).then(l => l.slice(0, 4)).catch(() => S.playList);
+  pickPlay(t);
+}
+function closePlay() { const v = $('playVid'); v.pause(); closeModal('play'); }
+// 다시 녹화: 끝나면(Space) 덮어쓰고 듣기 전 자리로 돌아감. 옛 녹화는 _버림 폴더로 옮겨 둠(지우지 않음)
+function redoPlay() {
+  const i = S.playLine; closePlay(); if (i == null || !S.lines[i]) return;
+  S.redoBack = S.idx; startLine(i); S.idx = i;
+  toast(`${S.lines[i].id} 다시 녹화 중 — Space 누르면 새 걸로 바꾸고 원래 자리로 돌아가요 · Esc 는 그만두기`);
+}
+// 다시 읽은 줄: 예전 테이크를 _버림 폴더로 옮김(지우지 않음)
+async function retireOld(ep, id, keep, line) {
+  try {
+    const d = await FS.dir(['녹화', ep]); const trash = await d.getDirectoryHandle('_버림', { create: true });
+    const re = new RegExp('^' + id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '_t(\\d+)(_원본)?\\.(mp4|webm)$');
+    for await (const [n, h] of d.entries()) {
+      const m = h.kind === 'file' && n.match(re); if (!m || +m[1] >= keep) continue;
+      if (line && !sameRange(line, id, +m[1])) continue;   // 다른 묶는 방식으로 녹화한 것은 그대로 둠
+      if (h.move) { try { await h.move(trash); continue; } catch (e) {} }
+      const w = await (await trash.getFileHandle(n, { create: true })).createWritable(); await w.write(await h.getFile()); await w.close();
+      await d.removeEntry(n);
+    }
+  } catch (e) { console.warn('retire', e); }
+}
+setInterval(() => { if (S.cur) $('rectime').textContent = ((performance.now() - S.cur.t0) / 1000).toFixed(1); }, 100);
+
+document.addEventListener('keydown', e => {
+  if ($('play').classList.contains('open')) {   // 다시 듣기 창: Esc·Enter·Space·P 닫기, R 이 줄 다시 녹화
+    const k = e.key; if (['Escape', 'Enter', ' ', 'p', 'P', 'ㅔ', 'PageDown'].includes(k)) { e.preventDefault(); closePlay(); }
+    else if ((k === 'ArrowLeft' || k === 'ArrowRight') && (S.playList || []).length > 1) {   // ←→ 새 것/전 것 바꿔 듣기
+      e.preventDefault(); const L = S.playList, j = L.findIndex(x => x.take === S.playTake); pickPlay(L[(j + (k === 'ArrowRight' ? 1 : L.length - 1)) % L.length].take); } else if (['r', 'R', 'ㄱ', 'PageUp'].includes(k)) { e.preventDefault(); redoPlay(); }
+    return;
+  }
+  if (e.key === 'Escape' && $('panel').classList.contains('open') && S.state !== 'rec' && !document.querySelector('.modal.open')) { e.preventDefault(); closePanel(); return; }
+  if (document.querySelector('.modal.open')) { if (e.key === 'Escape') document.querySelectorAll('.modal.open').forEach(m => { if (m.id !== 'welcome' && !(m.id === 'make' && MK.busy)) m.classList.remove('open'); }); return; }
+  const a = document.activeElement;
+  if ((a.tagName === 'INPUT' && !['checkbox', 'range', 'color'].includes(a.type)) || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA') { if (e.key !== 'Escape') return; }
+  let k = e.key; const now = performance.now();
+  // PPT 프레젠터·발판: 다음=PageDown, 이전=PageUp, 화면 끄기=B 또는 .
+  if (k === 'PageDown') k = ' ';
+  else if (k === 'PageUp') k = S.state === 'rec' ? 'r' : 'ArrowLeft';
+  else if (k === 'b' || k === 'B' || k === '.' || k === 'ㅠ') k = 'Escape';
+  if (k === '/' && !e.repeat) { e.preventDefault(); $('btnSl').click(); return; }   // 빗금 보이기·숨기기
+  if ([' ', 'Enter', 'ArrowLeft', 'ArrowRight', 'Escape', 'r', 'R', 'ㄱ', 's', 'S', 'ㄴ', 'p', 'P', 'ㅔ'].includes(k)) e.preventDefault(); else return;
+  if (e.repeat || now - S.lastKey < 220) return;
+  flashKey(k);
+  S.lastKey = now;
+  if (S.pick && k === 'Escape') { S.pick = false; $('stage').classList.remove('pick'); return; }
+  if (!S.lines.length) return toast('먼저 대본을 고르세요', true);
+  a.blur && a.blur();
+  if (k === 'p' || k === 'P' || k === 'ㅔ') {   // 다시 듣기: 녹화 중이면 지금 줄은 버리고 멈춘 뒤 방금 저장한 줄을 들려줌
+    if (S.state === 'rec') stopRecQuiet();
+    playLast(); return;
+  }
+  // 다시 듣기 창에서 고른 줄을 다시 녹화하는 중: Space(저장) 하면 덮어쓰고 원래 하던 자리로 돌아감
+  if (S.redoBack != null && (k === ' ' || k === 'Enter' || k === 's' || k === 'S' || k === 'ㄴ')) {
+    const back = S.redoBack, id = S.cur && S.cur.line.id; S.redoBack = null;
+    endCurrent(true); S.state = 'idle'; $('stage').classList.remove('rec'); $('cur').classList.remove('cue');
+    S.idx = back; renderList(); render(); toast(`${id} 새로 녹화한 걸로 바꿨어요 · 원래 자리로 돌아왔어요`);
+    return;
+  }
+  if (S.redoBack != null && (k === 'Escape' || k === 'ArrowLeft' || k === 'ArrowRight')) {   // 덮어쓰기 그만두면 원래 자리로
+    stopRecQuiet(); toast('그대로 두었어요 — 전에 녹화한 게 남아 있어요');
+    return;
+  }
+  if (S.state === 'idle') {
+    if (k === 'Enter' || k === ' ') startLine(Math.min(S.idx, S.lines.length - 1));
+    else if (k === 'ArrowLeft') { S.idx = Math.max(0, S.idx - 1); renderList(); render(); }
+    else if (k === 'ArrowRight') { S.idx = Math.min(S.lines.length - 1, S.idx + 1); renderList(); render(); }
+    return;
+  }
+  if (k === ' ' || k === 'Enter') { endCurrent(true); startLine(S.idx + 1); }
+  else if (k === 'r' || k === 'R' || k === 'ㄱ') { endCurrent(false); startLine(S.idx); toast('이 줄 다시'); }
+  else if (k === 'ArrowLeft') { endCurrent(false); startLine(Math.max(0, S.idx - 1)); }
+  else if (k === 'ArrowRight') { endCurrent(false); startLine(S.idx + 1); }
+  else if (k === 's' || k === 'S' || k === 'ㄴ') {   // 지금 줄은 저장하고 녹화 끝
+    endCurrent(true); S.state = 'idle'; $('stage').classList.remove('rec'); $('cur').classList.remove('cue');
+    S.idx = Math.min(S.idx + 1, S.lines.length - 1); renderList(); render(); toast('저장하고 녹화를 끝냈어요');
+  }
+  else if (k === 'Escape') { stopAll(); toast('멈춤 — 지금 줄은 저장하지 않았어요'); }
+});
+window.addEventListener('beforeunload', e => { if (S.state === 'rec') { e.preventDefault(); e.returnValue = ''; } });
+
+// ======================= 기타 =======================
+function applyGuide() {
+  const g = $('selGuide').value; LSset('guide', g);
+  $('g-thirds').classList.toggle('on', g === 'thirds' || g === 'both');
+  $('g-sub').classList.toggle('on', g === 'sub' || g === 'both');
+}
+function applyFs() { $('prompter').style.setProperty('--fs', $('fs').value + 'px'); $('fsVal').textContent = $('fs').value; LSset('fs', $('fs').value); if (S.lines.length) fitCur(); }
+// 바탕 색 묶음: [바탕, 글자, 읽는 칸]
+const PTHEME = { '': ['#111317', '#ffffff', '#1b1f27'], light: ['#ffffff', '#1a1a1a', '#f3f5f8'], navy: ['#0b1a33', '#f8fafc', '#14305a'], paper: ['#f4ecd8', '#2b2418', '#ebe0c4'], board: ['#10291f', '#f1f5e9', '#1a3d2e'], gray: ['#2b2f36', '#f3f4f6', '#383e48'], yb: ['#000000', '#ffd400', '#15120a'] };
+const FONT_BASE = [['', '기본 (맑은 고딕)'], ['"HJ Pretendard"', '프리텐다드 ★같이 들어 있음'], ['"HJ 본고딕"', '본고딕 ★같이 들어 있음'], ['"HJ 본명조"', '본명조 ★같이 들어 있음'], ['"HJ 나눔고딕"', '나눔고딕 ★같이 들어 있음'], ['"Malgun Gothic"', '맑은 고딕'], ['"NanumBarunGothic", 나눔바른고딕', '나눔바른고딕'], ['"NanumSquare", 나눔스퀘어', '나눔스퀘어'], ['"Nanum Myeongjo", 나눔명조', '나눔명조'], ['Batang, 바탕', '바탕'], ['Gulim, 굴림', '굴림'], ['Dotum, 돋움', '돋움'], ['Gungsuh, 궁서', '궁서'], ['"ONE Mobile POP"', 'ONE 모바일 POP']];
+function lum(hex) { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; }
+function fillFonts(extra) {
+  const cur = LS('pfont') || '', have = new Set(), sel = $('selFont');
+  const opts = [...FONT_BASE, ...(extra || [])].filter(([v]) => !have.has(v) && have.add(v));
+  if (cur && !have.has(cur)) opts.push([cur, cur.replace(/"/g, '')]);
+  sel.innerHTML = opts.map(([v, n]) => `<option value='${v.replace(/'/g, '&#39;')}' style='font-family:${v.replace(/'/g, '&#39;') || 'inherit'}'>${esc(n)}</option>`).join('');
+  sel.value = cur;
+}
+async function loadLocalFonts() {
+  if (!window.queryLocalFonts) return toast('이 브라우저는 글꼴 목록을 못 읽어요. 크롬·엣지 최신판에서 해 주세요', true);
+  try {
+    const fs = await window.queryLocalFonts(), fam = [...new Set(fs.map(f => f.family))].sort((a, b) => a.localeCompare(b, 'ko'));
+    const ko = fam.filter(f => /[가-힣]/.test(f) || /Nanum|Noto|Gothic|Myeong|Batang|Gulim|Dotum|Gungsuh|Malgun|Pretendard|Spoqa|ONE|KoPub|Gmarket|Jalnan|BM|Cafe24|Maplestory|IBM Plex Sans KR|SUIT|Han/i.test(f));
+    const rest = fam.filter(f => !ko.includes(f));
+    fillFonts([...ko, ...rest].map(f => ['"' + f + '"', f]));
+    toast(`내 컴퓨터 글꼴 ${fam.length}개를 불러왔어요 (한글 글꼴이 위쪽)`);
+  } catch (e) { toast('글꼴 목록을 못 읽었어요: ' + e.message, true); }
+}
+function applyPrompter() {
+  const P = $('prompter'), th = $('selTheme').value;
+  // 색: 묶음을 고르면 그 색을, '직접 고르기'면 색 칸 값을
+  let c = PTHEME[th];
+  if (th === 'custom') { try { c = JSON.parse(LS('pcolors') || 'null'); } catch (e) {} c = c || PTHEME['']; }
+  [$('pcBg').value, $('pcTxt').value, $('pcCur').value] = c;
+  P.style.setProperty('--pbg', c[0]); P.style.setProperty('--ptxt', c[1]); P.style.setProperty('--pcur', c[2]);
+  P.classList.add('custom'); P.classList.toggle('light', lum(c[0]) > 0.45);
+  const dim = +$('pdim').value; P.style.setProperty('--pdim', dim + '%'); $('pdimv').textContent = dim + '%'; LSset('pdim', dim);
+  P.style.setProperty('--pfont', $('selFont').value || 'inherit'); P.style.setProperty('--pw', $('selWeight').value);
+  LSset('pfont', $('selFont').value); LSset('pw', $('selWeight').value);
+  P.classList.toggle('mirror', $('mirror').checked);
+  P.style.setProperty('--lh', $('lh').value); $('lhv').textContent = (+$('lh').value).toFixed(2);
+  LSset('theme', $('selTheme').value); LSset('mirror', $('mirror').checked ? '1' : ''); LSset('lh', $('lh').value); S.autoMk = $('autoMk').checked; LSset('autoMk', S.autoMk ? '1' : '0'); if (S.lines) render();
+}
+$('selTheme').onchange = $('mirror').onchange = $('autoMk').onchange = $('lh').oninput = $('selFont').onchange = $('selWeight').onchange = $('pdim').oninput = applyPrompter;
+// 색 칸을 바꾸면 '직접 고르기'로 넘어가 그 색을 저장
+['pcBg', 'pcTxt', 'pcCur'].forEach(id => $(id).oninput = () => { LSset('pcolors', JSON.stringify([$('pcBg').value, $('pcTxt').value, $('pcCur').value])); $('selTheme').value = 'custom'; applyPrompter(); });
+$('btnFonts').onclick = loadLocalFonts;
+// 빗금 보이기·숨기기
+function applySl(on) { $('prompter').classList.toggle('noSl', !on); const b = $('btnSl'); b.classList.toggle('off', !on); b.textContent = on ? '／ 빗금 켬' : '／ 빗금 끔'; LSset('nosl', on ? '' : '1'); if (S.lines && S.lines.length) fitCur(); }
+$('btnSl').onclick = () => applySl($('prompter').classList.contains('noSl'));
+applySl(LS('nosl') !== '1');
+$('selScript').onchange = e => loadScript(e.target.value);
+$('selGroup').onchange = async e => {
+  const v = e.target.value;
+  if (S.state === 'rec') { e.target.value = S.group; return; }
+  LSset('groupDefault', v); if (S.ep) LSset('group_' + S.ep, v);
+  if (S.ep) {
+    S.group = v; const name = $('selScript').value; const text = await FS.text('대본/' + ((S.sfile || {})[name] || name + '.txt'));
+    const p = parseScript(text, v); S.items = p.items; S.lines = p.lines; S.scriptText = text;
+    await buildCover();
+    const ft = S.lines.findIndex(l => !isDone(l)); S.idx = ft >= 0 ? ft : 0;
+    const cov = S.lines.filter(l => !S.takes[l.id] && S.cover[l.id] && S.cover[l.id].all).length;
+    renderList(); render(); toast(GROUP_NAMES[v] + ' — ' + S.lines.length + '묶음' + (cov ? ` · 다른 묶음으로 이미 녹화한 ${cov}줄은 ☑ 로 표시했어요` : ''));
+  }
+};
+$('selCam').onchange = e => { LSset('cam', e.target.value); openCam(); };
+$('selMic').onchange = e => { LSset('mic', e.target.value); openMic(); };
+$('selQ').onchange = () => { if (S.state === 'rec') return; applyQuality(); openCam(); };
+$('selAbr').onchange = () => { applyMicFx(); saveMicFx(); }; $('micMon').onchange = applyMicFx;
+$('mfRec').onclick = mfTest; $('mfAutoBtn').onclick = mfAuto;
+document.querySelectorAll('.mfPresets button').forEach(b => b.onclick = () => usePreset(b.dataset.p));
+$('saveRaw').onchange = () => LSset('raw', $('saveRaw').checked ? '1' : '');
+function setVoiceOnly(on) {
+  if (S.state === 'rec') return toast('녹화 중에는 바꿀 수 없어요', true);
+  S.voiceOnly = !!on; paintCamToggle(); LSset('voice', on ? '1' : '');
+  openCam(); toast(on ? '🎙 목소리만 녹음해요. 화면에는 장면 배경만 담겨요' : '카메라를 다시 켰어요');
+}
+function paintCamToggle() { const b = $('camToggle'); b.classList.toggle('off', !!S.voiceOnly); b.textContent = S.voiceOnly ? '📷 캠 켜기' : '🎙 캠 끄기 (목소리만)'; }
+$('camToggle').addEventListener('mousedown', e => e.stopPropagation());
+$('camToggle').onclick = () => setVoiceOnly(!S.voiceOnly);
+$('camVoice').onclick = () => setVoiceOnly(true);
+$('selGuide').onchange = applyGuide; $('fs').oninput = applyFs;
+$('playClose').onclick = closePlay; $('playUse').onclick = usePlay; $('playRedo').onclick = redoPlay; $('playAgain').onclick = () => { const v = $('playVid'); v.currentTime = 0; v.play(); };
+$('fsDn').onclick = () => { $('fs').value = +$('fs').value - 4; applyFs(); };
+$('fsUp').onclick = () => { $('fs').value = +$('fs').value + 4; applyFs(); };
+$('btnAdd').onclick = e => { e.stopPropagation(); $('addMenu').classList.toggle('open'); };
+document.addEventListener('click', e => { if (!e.target.closest('.menuwrap')) $('addMenu').classList.remove('open'); });
+['btnOpen', 'btnPaste'].forEach(id => $(id).addEventListener('click', () => $('addMenu').classList.remove('open')));
+function closePanel() { $('panel').classList.remove('open'); $('btnPanel').classList.remove('on'); }
+$('panelClose').onclick = closePanel;
+// 초기화: 칸마다 / 전부 (녹화·대본·장면 파일은 건드리지 않음)
+function resetPrompterSettings() {
+  $('selTheme').value = ''; $('selFont').value = ''; $('pdim').value = 60; $('selWeight').value = '700'; $('lh').value = 1.45; $('autoMk').checked = true; $('mirror').checked = false;
+  LSset('pcolors', ''); applySl(true); $('fs').value = 54; applyFs(); applyPrompter();
+}
+function resetMicSettings() { $('selAbr').value = '192000'; $('micMon').checked = false; usePreset('raw'); }
+function resetDevSettings() { if (S.state === 'rec') return; $('selQ').value = '1080'; applyQuality(); openCam(); $('selGuide').value = ''; applyGuide(); $('saveRaw').checked = false; LSset('raw', ''); if (S.voiceOnly) setVoiceOnly(false); }
+$('resetPrompter').onclick = () => { resetPrompterSettings(); toast('프롬프터 설정을 처음 상태로 돌렸어요'); };
+$('resetMic').onclick = () => { resetMicSettings(); };
+$('resetDev').onclick = () => { resetDevSettings(); toast('장치·녹화 설정을 처음 상태로 돌렸어요'); };
+$('resetAll').onclick = () => {
+  if (S.state === 'rec') return toast('녹화 중에는 못 해요', true);
+  if (!confirm('화면·프롬프터·마이크 설정을 모두 처음 상태로 돌릴까요?\n(녹화 파일·대본·장면은 그대로 남아요)')) return;
+  resetPrompterSettings(); resetDevSettings(); resetMicSettings(); toast('모든 설정을 처음 상태로 돌렸어요');
+};
+$('btnPanel').onclick = () => { if (S.state === 'rec') return; const o = $('panel').classList.toggle('open'); $('btnPanel').classList.toggle('on', o); };
+$('btnHelp').onclick = () => openModal('help');
+$('btnMake').onclick = openMake;
+$('mkGo').onclick = makeVideo;
+$('mkStop').onclick = () => { MK.cancel = true; };
+['mkGap', 'mkSecGap', 'mkPauseMax'].forEach(id => $(id).oninput = () => $(id + 'v').textContent = (+$(id).value).toFixed(2) + '초');
+$('camRetry').onclick = async () => { await listDevices(); await openCam(); if (!S.mic) await openMic(); };
+$('folder').onclick = () => { if (S.state === 'rec') return; if (OPFS) openFiles(); else pickRoot(); };
+$('btnFiles').onclick = () => { if (S.state !== 'rec') openFiles(); };
+// ---- 내 파일: 폰 안 저장 공간의 파일 꺼내기·지우기 ----
+const fmtB = n => n >= 1 << 30 ? (n / (1 << 30)).toFixed(1) + 'GB' : n >= 1 << 20 ? (n / (1 << 20)).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+async function walkFiles(d, pre = '', out = []) { for await (const [n, h] of d.entries()) { if (h.kind === 'file') out.push({ path: pre + n, file: await h.getFile() }); else await walkFiles(h, pre + n + '/', out); } return out; }
+function saveBlob(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function shareFile(file) {
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: file.name }); } catch (e) { if (e.name !== 'AbortError') toast('공유 실패: ' + e.message, true); } }
+  else { saveBlob(file, file.name); toast('공유를 못 해서 다운로드 폴더에 받았어요'); }
+}
+// 압축 없이 묶는 zip (녹화 파일은 이미 압축돼 있어 빠르고 충분함)
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function makeZip(items, onp) {
+  const parts = [], cen = [], enc = new TextEncoder(); let off = 0;
+  for (let i = 0; i < items.length; i++) {
+    const it = items[i], data = new Uint8Array(await it.file.arrayBuffer()), nm = enc.encode(it.path), crc = crc32(data);
+    const d = new Date(it.file.lastModified || Date.now()), dt = ((d.getFullYear() - 1980) << 9 | (d.getMonth() + 1) << 5 | d.getDate()), tm = (d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1);
+    const h = new DataView(new ArrayBuffer(30));
+    [[0, 0x04034b50, 4], [4, 20, 2], [6, 0x0800, 2], [8, 0, 2], [10, tm, 2], [12, dt, 2], [14, crc, 4], [18, data.length, 4], [22, data.length, 4], [26, nm.length, 2], [28, 0, 2]].forEach(([o, v, n]) => n === 4 ? h.setUint32(o, v, true) : h.setUint16(o, v, true));
+    const c = new DataView(new ArrayBuffer(46));
+    [[0, 0x02014b50, 4], [4, 20, 2], [6, 20, 2], [8, 0x0800, 2], [10, 0, 2], [12, tm, 2], [14, dt, 2], [16, crc, 4], [20, data.length, 4], [24, data.length, 4], [28, nm.length, 2], [30, 0, 2], [32, 0, 2], [34, 0, 2], [36, 0, 2], [38, 0, 4], [42, off, 4]].forEach(([o, v, n]) => n === 4 ? c.setUint32(o, v, true) : c.setUint16(o, v, true));
+    parts.push(h, nm, data); cen.push(c, nm); off += 30 + nm.length + data.length;
+    if (onp) onp(i + 1, items.length);
+  }
+  const cl = cen.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  [[0, 0x06054b50, 4], [4, 0, 2], [6, 0, 2], [8, items.length, 2], [10, items.length, 2], [12, cl, 4], [16, off, 4], [20, 0, 2]].forEach(([o, v, n]) => n === 4 ? e.setUint32(o, v, true) : e.setUint16(o, v, true));
+  return new Blob([...parts, ...cen, e], { type: 'application/zip' });
+}
+async function openFiles() {
+  if (!FS.root) return toast('저장 공간이 아직 준비되지 않았어요', true);
+  openModal('files'); const body = $('filesBody'); body.innerHTML = '읽는 중…';
+  try { const est = await navigator.storage.estimate(); $('filesUse').textContent = `쓴 공간 ${fmtB(est.usage || 0)} / 쓸 수 있는 공간 약 ${fmtB(est.quota || 0)}`; } catch (e) {}
+  const all = await walkFiles(FS.root), by = p => all.filter(f => f.path.startsWith(p));
+  const row = (title, sub, btns) => `<div class="fRow"><div class="fn">${esc(title)}<small>${esc(sub)}</small></div>${btns}</div>`;
+  let h = '<div class="fSec">🎬 완성 영상</div>';
+  const done = by('완성/');
+  h += done.length ? done.map((f, i) => row(f.path.slice(3), fmtB(f.file.size), `<button data-a="get" data-p="${esc(f.path)}">⤓ 받기</button><button data-a="share" data-p="${esc(f.path)}">공유</button><button class="del" data-a="del" data-p="${esc(f.path)}">지우기</button>`)).join('') : '<div class="hint">아직 없어요. 「⤓ 영상 내보내기」로 만들면 여기 생겨요.</div>';
+  h += '<div class="fSec">🎙 녹화 (대본마다)</div>';
+  const eps = [...new Set(by('녹화/').map(f => f.path.split('/')[1]).filter(Boolean))];
+  h += eps.length ? eps.map(ep => { const fs = by('녹화/' + ep + '/'), sz = fs.reduce((a, f) => a + f.file.size, 0), keep = fs.filter(f => !f.path.includes('/_버림/')).length;
+    return row(ep, `파일 ${keep}개 (버린 것 ${fs.length - keep}개) · ${fmtB(sz)}`, `<button data-a="zip" data-p="녹화/${esc(ep)}/">⤓ zip으로 받기</button><button class="del" data-a="del" data-p="녹화/${esc(ep)}/">지우기</button>`); }).join('') : '<div class="hint">아직 없어요.</div>';
+  h += '<div class="fSec">📄 대본 · 🖼 배경</div>';
+  h += [...by('대본/'), ...by('배경/')].map(f => row(f.path, fmtB(f.file.size), `<button data-a="get" data-p="${esc(f.path)}">⤓ 받기</button><button class="del" data-a="del" data-p="${esc(f.path)}">지우기</button>`)).join('') || '<div class="hint">없어요.</div>';
+  h += `<div class="fSec">📦 전부</div>` + row('작업 전체 백업', `파일 ${all.length}개 · ${fmtB(all.reduce((a, f) => a + f.file.size, 0))}`, `<button data-a="zip" data-p="">⤓ zip으로 받기</button>`);
+  body.innerHTML = h;
+  body.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const a = b.dataset.a, p = b.dataset.p;
+    if (a === 'get') { const f = all.find(x => x.path === p); saveBlob(f.file, p.split('/').pop()); }
+    else if (a === 'share') { const f = all.find(x => x.path === p); await shareFile(new File([f.file], p.split('/').pop(), { type: f.file.type || 'video/mp4' })); }
+    else if (a === 'zip') {
+      const items = all.filter(f => f.path.startsWith(p)).map(f => ({ path: f.path, file: f.file })); if (!items.length) return;
+      const old = b.textContent; b.disabled = true;
+      try { const z = await makeZip(items, (i, n) => b.textContent = `묶는 중 ${i}/${n}`); saveBlob(z, (p ? p.split('/').filter(Boolean).pop() : '한줄녹화_전체') + '.zip'); toast('다운로드 폴더에 받았어요'); }
+      catch (e) { toast('묶기 실패: ' + e.message, true); } finally { b.disabled = false; b.textContent = old; }
+    } else if (a === 'del') {
+      if (!confirm(`'${p}' 을(를) 지울까요? 폰 안에서 완전히 지워지고 되돌릴 수 없어요.`)) return;
+      const ps = p.split('/').filter(Boolean), name = ps.pop(); try { await (await FS.dir(ps, false)).removeEntry(name, { recursive: true }); } catch (e) { return toast('지우기 실패: ' + e.message, true); }
+      if (p.startsWith('녹화/' + S.ep + '/')) { S.hi = await hiTakesOf(S.ep); try { await buildCover(); } catch (e) {} renderList(); render(); }
+      if (p.startsWith('대본/') || p.startsWith('배경/')) { await loadList(); await loadBgList(); }
+      openFiles();
+    }
+  });
+}
+$('pickFolder').onclick = pickRoot;
+$('btnOpen').onclick = () => { if (!needRoot()) $('file').click(); };
+$('file').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f);
+};
+// ---- 여러 형식의 파일을 대본 글로 ----
+const SRT_RE = /^\s*(WEBVTT|\d+\s*\r?\n\s*\d{1,2}:\d\d[:.,\d]*\s*-->)/;
+function srtToScript(t) {
+  const cues = [];
+  for (let l of t.replace(/\r/g, '').split('\n')) {
+    l = l.replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').trim();
+    if (!l || /^\d+$/.test(l) || /-->/.test(l) || /^(WEBVTT|NOTE|STYLE|Kind:|Language:)/.test(l)) continue;
+    if (cues[cues.length - 1] !== l) cues.push(l);
+  }
+  return splitSentences(cues.join(' ').replace(/\s+/g, ' ')).join('\n') + '\n';
+}
+// 낭독 스킬 html 의 색 표시(class)는 기호로 되돌림
+const HTML_MK = { s1: ['**', '**'], s2: ['*', '*'], tie: ['__', '__'], slow: ['[[', ']]'], mood: ['(', ')'] };
+function htmlToScript(h) {
+  const doc = new DOMParser().parseFromString(h, 'text/html');
+  doc.querySelectorAll('script,style,noscript,template').forEach(e => e.remove());
+  const out = []; let line = '';
+  const nl = () => { out.push(line.replace(/\s+/g, ' ').trim()); line = ''; };
+  const BLOCK = /^(P|DIV|LI|TR|SECTION|ARTICLE|BLOCKQUOTE|PRE|UL|OL|TABLE|HR|H[1-6]|HEADER|FOOTER|MAIN)$/;
+  (function walk(n) {
+    if (n.nodeType === 3) { line += n.nodeValue; return; }
+    if (n.nodeType !== 1) return;
+    const tag = n.tagName; if (tag === 'BR') return nl();
+    const block = BLOCK.test(tag); if (block && line.trim()) nl();
+    const mk = [...n.classList].map(c => HTML_MK[c]).find(Boolean);
+    if (/^H[1-6]$/.test(tag)) line += '#'.repeat(Math.min(+tag[1], 3)) + ' ';
+    if (tag === 'TD' || tag === 'TH') line += ' ';
+    if (mk) line += mk[0];
+    for (const c of n.childNodes) walk(c);
+    if (mk) line += mk[1];
+    if (block) { nl(); if (tag === 'P' && n.classList.contains('line')) out.push(''); }
+  })(doc.body || doc.documentElement);
+  if (line.trim()) nl();
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+// docx = zip 안의 word/document.xml (라이브러리 없이 풂)
+async function unzipEntry(buf, want) {
+  const v = new DataView(buf), u8 = new Uint8Array(buf); let e = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('zip 아님');
+  let p = v.getUint32(e + 16, true); const n = v.getUint16(e + 10, true), dec = new TextDecoder();
+  for (let k = 0; k < n; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
+    const name = dec.decode(u8.subarray(p + 46, p + 46 + nl)); p += 46 + nl + xl + cl;
+    if (name !== want) continue;
+    const start = lo + 30 + v.getUint16(lo + 26, true) + v.getUint16(lo + 28, true), data = u8.subarray(start, start + csize);
+    if (method === 0) return dec.decode(data);
+    const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return await new Response(ds).text();
+  }
+  throw new Error(want + ' 없음');
+}
+async function docxToScript(buf) {
+  const xml = new DOMParser().parseFromString(await unzipEntry(buf, 'word/document.xml'), 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main', out = [];
+  for (const para of xml.getElementsByTagNameNS(W, 'p')) {
+    let t = '';
+    for (const r of para.getElementsByTagNameNS(W, '*')) {
+      if (r.localName === 't') t += r.textContent; else if (r.localName === 'tab') t += ' '; else if (r.localName === 'br' || r.localName === 'cr') t += '\n';
+    }
+    const st = para.getElementsByTagNameNS(W, 'pStyle')[0], sv = st ? st.getAttributeNS(W, 'val') || st.getAttribute('w:val') || '' : '';
+    if (/^(heading|Heading|제목)\s*[1-3]$|^[1-3]$/.test(sv) && t.trim()) t = '## ' + t.trim();
+    out.push(...t.split('\n'));
+  }
+  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+}
+async function fileToScript(f) {
+  const ext = (f.name.match(/\.([^.]+)$/) || [, ''])[1].toLowerCase();
+  if (ext === 'docx') return docxToScript(await f.arrayBuffer());
+  const t = await f.text();
+  if (ext === 'html' || ext === 'htm') return htmlToScript(t);
+  if (ext === 'srt' || ext === 'vtt' || SRT_RE.test(t)) return srtToScript(t);
+  if (ext === 'txt' || ext === 'md' || !ext) return t;
+  throw new Error('이 형식은 아직 못 열어요 (.' + ext + '). 글을 복사해서 「붙여넣기」로 넣어 주세요');
+}
+async function importFile(f) {
+  if (needRoot()) return;
+  let text; try { text = await fileToScript(f); } catch (err) { return toast('못 읽었어요: ' + err.message, true); }
+  if (!text.trim()) return toast('파일에 글이 없어요', true);
+  const name = safe(f.name.replace(/\.[^.]+$/, '')), path = '대본/' + name + (/\.md$/i.test(f.name) ? '.md' : '.txt');
+  try {
+    if ((await FS.text(path)) != null && !confirm(`'${name}' 대본이 이미 있어요. 덮어쓸까요?`)) return;
+    await FS.write(path, text); await loadList(name); toast(name + ' 가져옴');
+  } catch (err) {
+    if (err.name === 'NotAllowedError' || err.name === 'SecurityError') { toast('작업 폴더에 쓸 허락이 없어요. 작업 폴더를 다시 골라 주세요', true); openModal('welcome'); }
+    else toast('대본을 저장하지 못했어요 (' + err.name + '): ' + err.message, true);
+  }
+}
+function openPaste(text) {
+  if (needRoot()) return;
+  if (text && SRT_RE.test(text)) text = srtToScript(text);   // 자막은 번호·시각을 바로 뺌
+  $('pasteName').value = ''; $('pasteText').value = text || ''; pasteInfo(); openModal('paste');
+  if (text) { const first = text.split('\n').map(l => clean(l).replace(/^#+\s*/, '')).find(l => l.length > 1) || ''; $('pasteName').value = first.slice(0, 20); $('pasteName').select(); }
+  $(text ? 'pasteName' : 'pasteText').focus();
+}
+function pasteInfo() {
+  const t = $('pasteText').value; if (!t.trim()) return $('pasteInfo').textContent = '';
+  const srt = SRT_RE.test(t), n = splitSentences((srt ? srtToScript(t) : t).replace(/\n+/g, ' ')).length;
+  $('pasteInfo').textContent = `글자 ${clean(t).replace(/\s/g, '').length.toLocaleString()}자 · 문장 약 ${n.toLocaleString()}개` + (srt ? ' · 자막 파일 모양이라 번호·시각은 빼고 저장해요' : '');
+}
+$('pasteText').addEventListener('input', pasteInfo);
+// 붙여넣을 때 웹·워드에서 온 서식(html)이면 글만 뽑음 (낭독 스킬 html 의 색 표시는 기호로)
+$('pasteText').addEventListener('paste', e => {
+  const h = e.clipboardData && e.clipboardData.getData('text/html');
+  const t = e.clipboardData && e.clipboardData.getData('text/plain');
+  if (h && /class="(s1|s2|slow|tie|mood|sl)"/.test(h)) { e.preventDefault(); document.execCommand('insertText', false, htmlToScript(h)); }
+  else if (t && SRT_RE.test(t)) { e.preventDefault(); document.execCommand('insertText', false, srtToScript(t)); }
+});
+// 화면 아무 데서나 Ctrl+V → 붙여넣기 창, 파일을 끌어다 놓으면 가져오기
+document.addEventListener('paste', e => {
+  if (document.querySelector('.modal.open') || S.state === 'rec') return;
+  const a = document.activeElement; if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type === 'text')) && !a.closest('.modal:not(.open)')) return;
+  const f = e.clipboardData && e.clipboardData.files[0]; if (f) { e.preventDefault(); return importFile(f); }
+  const h = e.clipboardData && e.clipboardData.getData('text/html'), t = e.clipboardData && e.clipboardData.getData('text/plain');
+  if (!(t || '').trim()) return; e.preventDefault();
+  openPaste(h && /class="(s1|s2|slow|tie|mood|sl)"/.test(h) ? htmlToScript(h) : t);
+});
+window.addEventListener('dragover', e => { if (S.state !== 'rec') { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+window.addEventListener('drop', e => {
+  if (S.state === 'rec') return; e.preventDefault();
+  const f = e.dataTransfer.files[0]; if (f) { if (BG_RE.test(f.name)) return toast('배경 파일은 설정의 「배경 파일 가져오기」로 넣어 주세요', true); return importFile(f); }
+  const t = e.dataTransfer.getData('text/plain'); if (t.trim()) openPaste(t);
+});
+$('btnPaste').onclick = () => openPaste('');
+$('pasteSave').onclick = async () => {
+  const name = safe($('pasteName').value.trim()); let text = $('pasteText').value;
+  if (SRT_RE.test(text)) text = srtToScript(text);
+  if (!$('pasteName').value.trim()) return toast('대본 이름을 적어 주세요', true);
+  if (!text.trim()) return toast('대본 내용이 비어 있어요', true);
+  if ((await FS.text('대본/' + name + '.txt')) != null && !confirm(`'${name}' 대본이 이미 있어요. 덮어쓸까요?`)) return;
+  await FS.write('대본/' + name + '.txt', text); closeModal('paste'); await loadList(name); toast(name + ' 저장');
+};
+
+function checkSupport() {
+  const miss = [];
+  if (!window.showDirectoryPicker && !OPFS) miss.push('폴더 저장');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) miss.push('카메라');
+  if (!window.MediaRecorder) miss.push('녹화');
+  if (!document.createElement('canvas').getContext('webgl2')) miss.push('화면 합성');
+  if (miss.length) { $('unsupported').style.display = 'block'; $('unsupported').textContent = '이 브라우저에서는 ' + miss.join(', ') + ' 기능을 쓸 수 없어요. 컴퓨터는 크롬·엣지, 폰은 안드로이드 크롬 최신판으로 열어 주세요.'; $('pickFolder').disabled = !window.showDirectoryPicker; openModal('welcome'); }
+  return !miss.length;
+}
+
+(async () => {
+  $('ver').textContent = 'v' + VERSION;
+  $('fs').value = LS('fs') || (OPFS ? 30 : 54); applyFs();
+  fillFonts(); $('selWeight').value = LS('pw') || '700'; $('pdim').value = LS('pdim') || 60;
+  $('selTheme').value = LS('theme') || ''; $('mirror').checked = LS('mirror') === '1'; $('lh').value = LS('lh') || 1.45; $('autoMk').checked = LS('autoMk') !== '0'; applyPrompter();
+  $('selGuide').value = LS('guide') || ''; applyGuide();
+  $('selAbr').value = LS('abr') || '192000'; $('micMon').checked = false;
+  try { S.mf = mfMerge(MF_DEF, JSON.parse(LS('micfx') || 'null')); } catch (e) {}
+  try { S.mfByMic = JSON.parse(LS('mfByMic') || '{}') || {}; } catch (e) {}
+  if (+LS('mfVer') < MF_VER) {   // 전 판 필터가 소리를 망쳐서 한 번 원음으로 되돌림
+    if (LS('micfx')) setTimeout(() => toast('마이크 필터를 「원음 그대로」로 되돌렸어요 — 좋은 마이크는 원음이 제일 깨끗해요'), 1500);
+    S.mf = mfMerge(MF_DEF, MF_PRESET.raw); S.mfByMic = {}; LSset('micfx', JSON.stringify(S.mf)); LSset('mfByMic', '{}'); LSset('mfVer', MF_VER);
+  }
+  buildMicUI(); applyMicFx(); mfLiveLoop();
+  $('saveRaw').checked = LS('raw') === '1';
+  S.voiceOnly = LS('voice') === '1'; paintCamToggle();
+  $('selQ').value = LS('q') || (OPFS ? '720' : '1080'); applyQuality();
+  if (OPFS && navigator.wakeLock) {   // 폰: 녹화하는 동안 화면이 꺼지지 않게
+    const wl = () => { if (document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); };
+    wl(); document.addEventListener('visibilitychange', wl);
+  }
+  const ok = checkSupport();
+  try { initGL(); } catch (e) { toast('화면 합성 준비 실패: ' + e.message, true); }
+  buildPanel(); syncPanel();
+  // 설정 칸은 하나씩만 펼침 (처음엔 첫 칸)
+  const dets = [...document.querySelectorAll('#panel details')];
+  dets.forEach(d => d.addEventListener('toggle', () => { if (d.open) dets.forEach(o => { if (o !== d) o.open = false; }); }));
+  if (dets[0]) dets[0].open = true;
+  pickMime(); loop(); meterLoop();
+  // 작업 폴더와 카메라·마이크는 따로 준비 (한쪽이 멈춰도 다른 쪽은 켜지게)
+  if (ok) restoreRoot().catch(e => { console.error(e); openModal('welcome'); });
+  if (navigator.mediaDevices) {
+    try { const tmp = await navigator.mediaDevices.getUserMedia({ video: !S.voiceOnly, audio: true }); tmp.getTracks().forEach(t => t.stop()); } catch (e) {}
+    try { await listDevices(); } catch (e) { console.error(e); }
+    try { await openCam(); } catch (e) { camFail(e); }
+    try { await openMic(); } catch (e) { console.error(e); }
+  }
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
