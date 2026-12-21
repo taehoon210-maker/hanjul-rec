@@ -368,6 +368,7 @@
   }
   #play video { width:100%; max-height:60vh; background:#000; border-radius:10px; }
   #list .cov .tk { color:#5eead4; }
+  #list .warn .tk { color:#fb923c; font-weight:900; }
   #list .cov { opacity:.85; }
   #playTakes { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
   #playTakes button { padding:9px 14px; font-size:15px; font-weight:700; border-radius:10px; background:#1f2937; border-color:#475569; color:#e5e7eb; }
@@ -536,6 +537,7 @@
   <p><b>키</b><br>
   <kbd>Enter</kbd> 녹화 시작 · <kbd>Space</kbd> 이 줄 저장하고 다음 줄 바로 녹화 · <kbd>R</kbd> 이 줄 다시 · <kbd>←</kbd> 앞 줄 다시 · <kbd>→</kbd> 건너뛰기 · <kbd>S</kbd> 저장하고 끝내기 · <kbd>P</kbd> 다시 듣기(녹화 중이면 지금 줄은 버리고 방금 줄을 들려줌, 듣는 창에서 <kbd>R</kbd> 그 줄 다시 녹화) · <kbd>Esc</kbd> 멈춤 · <kbd>/</kbd> 빗금 보이기·숨기기<br>
   <b>⏱ 카운트</b>(캠 화면 오른쪽 위) — 녹화 시작을 누르면 정한 초만큼 숫자를 센 뒤 녹화해요(처음엔 2초, 끔~10초). 세는 동안은 녹화 안 되고, Esc·Enter·Space 로 멈춰요. 「줄마다」를 켜면 줄이 넘어갈 때마다 세요.<br>
+  <b>Space 실수 잡기</b> — 글자 수에 비해 너무 짧게 넘어가면 저장하지 않고 멈춰요(Enter 로 그 줄부터 다시). 말하는 도중에 넘어간 것 같으면 저장은 하되 목록에 <b>⚠</b> 를 남기고 알려 줘요. 실수였으면 바로 <kbd>←</kbd>.<br>
   줄이 바뀐 직후 0.4초는 글자가 주황색이에요. 흰색이 되면 읽기 시작하세요. 말끝이 잘리지 않게 Space 뒤 0.3초를 더 받아요.<br>
   <b>리모컨·발판:</b> PPT 프레젠터나 발판 페달을 꽂으면 키보드 대신 쓸 수 있어요. 키 소리가 녹음에 안 들어가 좋아요. <kbd>PageDown</kbd>(다음) = 저장하고 다음 줄 · <kbd>PageUp</kbd>(이전) = 녹화 중엔 이 줄 다시, 멈춰 있을 땐 앞 줄 · <kbd>B</kbd>·<kbd>.</kbd>(화면 끄기 버튼) = 멈춤</p>
   <p><b>다시 읽으면</b> 앞에 읽은 것은 <code>_버림</code> 폴더로 옮겨요. 영상 내보내기는 줄마다 마지막에 읽은 것만 써요.</p>
@@ -622,7 +624,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.12.1';
+const VERSION = '0.13.0';
 const $ = id => document.getElementById(id);
 const LS = k => localStorage.getItem('rec_' + k), LSset = (k, v) => localStorage.setItem('rec_' + k, v);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -889,7 +891,7 @@ function renderList() {
   // 같은 대본이면 목록을 새로 만들지 않고 바뀐 줄만 고침(줄이 많아도 버튼 반응이 빠르게)
   if (box._items === S.items && box._els) {
     for (const [it, d] of box._els) {
-      const n = markOf(it), cls = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (it.i === S.idx ? 'cur' : '');
+      const n = markOf(it), cls = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (warnOf(it) ? 'warn ' : '') + (it.i === S.idx ? 'cur' : '');
       if (d.className !== cls) d.className = cls;
       if (d._n !== n) { d._n = n; d.firstChild.textContent = n; d.firstChild.title = coverTip(it); }
     }
@@ -902,7 +904,7 @@ function renderList() {
     if (it.text === undefined) { d.className = 'sec'; d.textContent = it.sec + (it.scene ? '  · 장면 ' + it.scene : ''); }
     else {
       const n = markOf(it);
-      d.className = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (it.i === S.idx ? 'cur' : '');
+      d.className = (n !== '·' ? 'done ' : '') + (S.cover[it.id] && !S.takes[it.id] ? 'cov ' : '') + (warnOf(it) ? 'warn ' : '') + (it.i === S.idx ? 'cur' : '');
       d.innerHTML = `<span class="tk" title="${esc(coverTip(it))}">${n}</span>${it.id} ${esc(it.clean)}`;
       d.onclick = e => {
         if (e.target.classList.contains('tk') && !S.takes[it.id] && S.cover[it.id]) return toast(coverTip(it));
@@ -1015,7 +1017,7 @@ function info() {
   $('pbSec').textContent = l ? ((l.sec || '') + (l.scene ? ' · 장면 ' + l.scene : '') || '줄 번호 ' + l.id) : (n ? '끝까지 다 읽었어요' : '대본을 고르세요');
   $('pbFill').style.width = n ? (k / n * 100).toFixed(1) + '%' : '0';
   const cv = l && !S.takes[l.id] && S.cover[l.id];
-  const tg = $('pbTag'); tg.className = l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? '✓ 녹화됨' : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
+  const tg = $('pbTag'); tg.className = l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? (warnOf(l) ? '⚠ 녹화됨 (중간에 넘어갔나 확인)' : '✓ 녹화됨') : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
   $('progTxt').textContent = n ? `녹화 ${done} / ${n}` + (done >= n ? ' · 다 읽었어요!' : '') : '대본을 고르세요';
   $('progFill').style.width = n ? (done / n * 100).toFixed(1) + '%' : '0';
   renderKeys();
@@ -1368,6 +1370,14 @@ async function mfTest() {
   for (const [el, x] of [[$('mfA'), A], [$('mfB'), B]]) { if (el._u) URL.revokeObjectURL(el._u); el._u = URL.createObjectURL(new Blob(x.c, { type: x.r.mimeType })); el.src = el._u; }
   btn.classList.remove('on'); $('mfPlay').style.display = ''; $('mfRecMsg').textContent = '둘을 번갈아 들어 보세요. 필터를 바꾸고 다시 녹음해도 돼요';
 }
+// 말소리 감지: 바닥 소음보다 15dB 넘게 크면 '말하는 중' (Space 실수 잡기에 씀). 화면 그리기와 따로 40ms 마다
+S.nf = -70; S.lastVoice = 0; const vadBuf = new Float32Array(1024);
+setInterval(() => {
+  if (!analyser) return;
+  analyser.getFloatTimeDomainData(vadBuf); let sum = 0; for (const v of vadBuf) sum += v * v;
+  const db = 20 * Math.log10(Math.sqrt(sum / vadBuf.length) || 1e-9);
+  S.nf = db < S.nf ? Math.max(db, -90) : S.nf + 0.01; if (db > Math.max(-50, S.nf + 15)) S.lastVoice = performance.now();
+}, 40);
 function meterLoop() {
   if (analyser) {
     analyser.getFloatTimeDomainData(meterBuf);
@@ -1798,7 +1808,19 @@ function endCurrent(save) {
   if (!save) { c.discard = true; stop(); return; }
   c.prevTake = S.takes[c.line.id];
   c.take = Math.max(S.takes[c.line.id] || 0, S.hi[c.line.id] || 0) + 1; S.takes[c.line.id] = S.hi[c.line.id] = c.take;   // 번호는 바로 잡아 둠(저장이 겹쳐도 안 꼬이게), _버림에 있는 번호와도 안 겹치게
-  setTimeout(stop, 300);   // 말끝이 잘리지 않게 0.3초 더 받고 닫음
+  const pressAt = performance.now();
+  setTimeout(() => {   // 말끝이 잘리지 않게 0.3초 더 받고 닫음
+    if (S.lastVoice > pressAt + 200) {   // 누른 뒤에도 0.2초 넘게 말이 이어짐 → 문장 중간에 넘어갔을 수 있음
+      c.warn = 'talking'; S.warn[c.line.id + '_t' + c.take] = 'talking';   // 알림은 저장 알림 자리에서 (덮이지 않게)
+    }
+    stop();
+  }, 300);
+}
+// 글자 수에 비해 말이 안 되게 짧으면(실수로 Space) 걸린 초를, 아니면 0
+function tooShort(c) {
+  if (!c) return 0;
+  const n = c.line.clean.replace(/[\s.,!?…·'"“”‘’()\[\]「」『』:;~\-]/g, '').length, sec = (performance.now() - c.t0) / 1000;
+  return n >= 3 && sec - 0.4 < Math.max(0.5, n / 14) ? sec : 0;   // 아무리 빨라도 1초에 14자는 못 읽음, 처음 0.4초는 주황 글자
 }
 function stopAll() {
   endCurrent(false);
@@ -1811,12 +1833,13 @@ async function saveTake(c) {
   try {
     await FS.write(dir + base + '.' + S.ext, new Blob(c.main.chunks, { type }));
     if (c.raw) await FS.write(dir + base + '_원본.' + S.ext, new Blob(c.raw.chunks, { type }));
-    FS.append(dir + '녹화기록.jsonl', JSON.stringify({ id: c.line.id, take: c.take, file: base + '.' + S.ext, sec: +c.sec.toFixed(2), scene: c.scene, text: c.line.clean, raw: c.line.text, sec_name: c.line.sec || '', group: S.group || 'line', s0: c.line.s0, s1: c.line.s1, time: new Date().toLocaleString('sv-SE') }) + '\n');
+    FS.append(dir + '녹화기록.jsonl', JSON.stringify({ id: c.line.id, take: c.take, file: base + '.' + S.ext, sec: +c.sec.toFixed(2), scene: c.scene, text: c.line.clean, raw: c.line.text, sec_name: c.line.sec || '', group: S.group || 'line', s0: c.line.s0, s1: c.line.s1, warn: c.warn || undefined, time: new Date().toLocaleString('sv-SE') }) + '\n');
     S.rng[c.line.id + '_t' + c.take] = { s0: c.line.s0, s1: c.line.s1, group: S.group, n: ++S.rngN, text: c.line.clean };
     retireOld(S.ep, c.line.id, c.take, c.line);
     S.recent[c.line.id + '_t' + c.take] = new Blob(c.main.chunks, { type });
     const ks = Object.keys(S.recent); if (ks.length > 8) delete S.recent[ks[0]];
-    toast(`${c.line.id} 저장 (${c.take}번째, ${c.sec.toFixed(1)}초)`);
+    if (c.warn) toast(`⚠ ${c.line.id} 저장했지만 말하는 중에 넘어간 것 같아요 — 실수면 ← 를 눌러 그 줄을 다시 읽으세요`, true);
+    else toast(`${c.line.id} 저장 (${c.take}번째, ${c.sec.toFixed(1)}초)`);
     if (Object.keys(S.cover).length) { await buildCover(); }   // 다른 묶음 녹화와 겹치는 표시 다시 계산
   } catch (e) {
     if (S.takes[c.line.id] === c.take) S.takes[c.line.id] = c.prevTake || undefined;
@@ -1834,11 +1857,12 @@ const TAKE_RE = id => new RegExp('^' + safe(id).replace(/[.*+?^${}()|[\]\\]/g, '
 // S.files: 녹화 폴더에 있는(쓰는) 테이크 '줄id_t번호' → 1
 // S.takes: 지금 묶는 방식의 줄과 문장 범위가 같은 테이크 중 가장 큰 번호
 // S.cover: 지금 방식으로는 녹화 안 했지만 다른 방식 녹화가 덮는 줄 → { all, part, takes: [{id, take}] }
-S.rng = {}; S.rngN = 0; S.files = {}; S.cover = {};
+S.rng = {}; S.rngN = 0; S.files = {}; S.cover = {}; S.warn = {};   // S.warn: '줄id_t번호' → 'talking' (말하는 중에 넘어감)
 async function loadRanges(recText) {
-  S.rng = {}; S.rngN = 0; const parsed = {};
+  S.rng = {}; S.rngN = 0; S.warn = {}; const parsed = {};
   for (const ln of (recText || '').split('\n')) {
     let r; try { r = JSON.parse(ln); } catch (e) { continue; } if (!r || !r.id) continue;
+    if (r.warn) S.warn[r.id + '_t' + r.take] = r.warn;
     let s0 = r.s0, s1 = r.s1;
     if (s0 == null) {   // 예전 기록: 그때 묶는 방식으로 대본을 다시 나눠 문장 범위를 찾음
       const g = String(r.group || 'line'); if (!parsed[g]) parsed[g] = parseScript(S.scriptText || '', g).lines;
@@ -1878,8 +1902,10 @@ async function buildCover() {
   }
 }
 const isDone = l => !!(S.takes[l.id] || (S.cover[l.id] && S.cover[l.id].all));
-function markOf(l) { if (S.takes[l.id]) return '✔' + S.takes[l.id]; const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
+const warnOf = l => S.takes[l.id] && S.warn[l.id + '_t' + S.takes[l.id]];
+function markOf(l) { if (S.takes[l.id]) return (warnOf(l) ? '⚠' : '✔') + S.takes[l.id]; const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
 function coverTip(l) {
+  if (warnOf(l)) return '말하는 중에 넘어간 것 같아요 — 눌러서 다시 들어 보세요. 괜찮으면 그대로 두셔도 돼요';
   const c = !S.takes[l.id] && S.cover[l.id]; if (!c) return '';
   const g = [...new Set(c.takes.map(t => GROUP_NAMES[t.group] || t.group))].join('·');
   return (c.all ? `'${g}'(으)로 이미 녹화한 문장이에요` : `일부 문장만 '${g}'(으)로 녹화돼 있어요`) + ' — 영상 내보내기에 그대로 들어가요. 지금 방식으로 다시 녹화하면 그게 먼저 쓰여요';
@@ -2036,7 +2062,11 @@ document.addEventListener('keydown', e => {
     else if (k === 'ArrowRight') { S.idx = Math.min(S.lines.length - 1, S.idx + 1); renderList(); render(); }
     return;
   }
-  if (k === ' ' || k === 'Enter') { endCurrent(true); startLine(S.idx + 1); }
+  if (k === ' ' || k === 'Enter') {
+    const short = tooShort(S.cur);
+    if (short) { const id = S.cur.line.id; stopAll(); toast(`⚠ ${id} 너무 짧게 넘어가서 저장하지 않았어요 (${short.toFixed(1)}초) — Enter 로 이 줄부터 다시 읽으세요`, true); return; }
+    endCurrent(true); startLine(S.idx + 1);
+  }
   else if (k === 'r' || k === 'R' || k === 'ㄱ') { endCurrent(false); startLine(S.idx); toast('이 줄 다시'); }
   else if (k === 'ArrowLeft') { endCurrent(false); startLine(Math.max(0, S.idx - 1)); }
   else if (k === 'ArrowRight') { endCurrent(false); startLine(S.idx + 1); }

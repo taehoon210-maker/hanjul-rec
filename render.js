@@ -322,6 +322,8 @@ async function makeVideo() {
   const from = Math.max(1, +$('mkFrom').value || 1), to = Math.min(S.lines.length, +$('mkTo').value || S.lines.length);
   const lines = exportPlan(S.lines.slice(from - 1, to));   // 다른 묶는 방식으로 녹화한 문장도 순서대로 이어 씀
   if (!lines.length) return toast('만들 줄이 없어요', true);
+  const warned = lines.filter(L => L.take && S.warn[L.id + '_t' + L.take]).map(L => L.id);
+  if (warned.length && !confirm(`⚠ 말하는 중에 넘어간 것 같은 줄이 ${warned.length}개 있어요: ${warned.slice(0, 8).join(', ')}${warned.length > 8 ? ' …' : ''}\n목록의 ⚠ 를 눌러 들어 볼 수 있어요. 그대로 만들까요?`)) return;
   if (!window.VideoEncoder || !window.AudioEncoder || !window.VideoDecoder) return toast('이 브라우저는 영상 내보내기를 못 해요. 크롬이나 엣지 최신판으로 열어 주세요', true);
   MK.busy = true; MK.cancel = false; $('mkGo').disabled = true; $('mkStop').disabled = false; $('mkLog').textContent = ''; mkProg(0, '준비 중');
   const ep = S.ep, dir = '녹화/' + ep + '/';
