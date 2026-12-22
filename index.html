@@ -186,6 +186,10 @@
   #stage.rec { border-color:var(--rec); box-shadow:0 0 0 3px rgba(239,68,68,.25); }
   #meter { height:6px; border-radius:3px; background:#1d222b; overflow:visible; }
   #meterbar { border-radius:3px; }
+  /* 마이크 막대·녹화 시간이 움직일 때 줄 목록(긴 대본은 천 줄 넘음)까지 다시 계산하지 않게 가둠 (v0.14.1, 긴 대본에서 녹화가 끊기던 원인) */
+  #meter { contain:layout size style; } #meterbar { width:100%; transform:scaleX(0); transform-origin:0 50%; will-change:transform; }
+  #meterdb { width:300px; height:16px; text-align:right; white-space:nowrap; contain:layout size style; }
+  #rectime { display:inline-block; width:4.2ch; height:1.2em; line-height:1.2em; vertical-align:bottom; text-align:right; contain:layout size style; }
   #meterdb { top:8px; right:0; font-size:11px; color:var(--dim); }
   .sceneBar { display:flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; margin-top:6px; }
   .sceneBar select { flex:1; }
@@ -198,7 +202,7 @@
   #list div.cur { background:#1f2a3d; color:#fff; }
   #prompter { position:relative; padding:12px 56px 30px; justify-content:safe center; } #prompter > #info { margin-bottom:auto; }
   /* 줄이 천 개 넘어도 화면 다시 그리기가 느려지지 않게: 안 보이는 목록 줄은 배치 계산을 건너뜀 */
-  #list { contain:strict; } #list > div { content-visibility:auto; contain-intrinsic-size:auto 32px; }
+  #list { contain:strict; } #list > section { content-visibility:auto; contain-intrinsic-size:auto 1300px; }   /* 40줄씩 묶어서 안 보이는 묶음은 통째로 쉼 */
   #prompter { contain:strict; } #left { contain:layout paint; }
   #fsCtl > * { flex:none; white-space:nowrap; }
   #fsCtl { flex:none; align-self:flex-end; margin-bottom:auto; display:flex; align-items:center; gap:8px; padding:6px 8px 6px 14px; background:#1b2130; border:1px solid #33405a; border-radius:12px; z-index:2; }
@@ -376,6 +380,7 @@
   }
   #play video { width:100%; max-height:60vh; background:#000; border-radius:10px; }
   #list .cov .tk { color:#5eead4; }
+  #camtag.slow { background:#b45309; color:#fff; }
   #list div.warn .tk { color:#fb923c; font-weight:900; } #pbTag.warn { background:#7c2d12; color:#fed7aa; }
   #list .cov { opacity:.85; }
   #clash { z-index:400; } #clashMsg .warn { color:#fca5a5; font-weight:700; } #clashOver.danger { border-color:#ef4444; color:#fca5a5; }
@@ -647,7 +652,7 @@
 
 <script src="render.js"></script>
 <script>
-const VERSION = '0.14.0';
+const VERSION = '0.14.1';
 // 윈도우 앱(한줄녹화.exe)에서만 있는 다리: 폴더 고르기·기억하기·탐색기 열기. 브라우저에서는 null
 const WIN = window.HJWIN || null;
 if (WIN) document.documentElement.classList.add('win');
@@ -926,7 +931,7 @@ function renderList() {
     const cur = $('L' + S.idx); if (cur) listCenter(cur);
     return;
   }
-  box.innerHTML = ''; box._items = S.items; box._els = [];
+  box.innerHTML = ''; box._items = S.items; box._els = []; let pack = null;
   for (const it of S.items) {
     const d = document.createElement('div');
     if (it.text === undefined) { d.className = 'sec'; d.textContent = it.sec + (it.scene ? '  · 장면 ' + it.scene : ''); }
@@ -944,7 +949,8 @@ function renderList() {
       };
       d.id = 'L' + it.i; d._n = n; box._els.push([it, d]);
     }
-    box.appendChild(d);
+    if (!pack || pack.childElementCount >= 40) box.appendChild(pack = document.createElement('section'));
+    pack.appendChild(d);
   }
   const cur = $('L' + S.idx); if (cur) listCenter(cur);
 }
@@ -1045,7 +1051,7 @@ function info() {
   $('pbSec').textContent = l ? ((l.sec || '') + (l.scene ? ' · 장면 ' + l.scene : '') || '줄 번호 ' + l.id) : (n ? '끝까지 다 읽었어요' : '대본을 고르세요');
   $('pbFill').style.width = n ? (k / n * 100).toFixed(1) + '%' : '0';
   const cv = l && !S.takes[l.id] && S.cover[l.id];
-  const tg = $('pbTag'); tg.className = l && warnOf(l) ? 'warn' : l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? (warnOf(l) ? '⚠ 녹화됨 (중간에 넘어갔나 확인)' : '✓ 녹화됨') : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
+  const tg = $('pbTag'); tg.className = l && warnOf(l) ? 'warn' : l && isDone(l) ? 'done' : (l ? 'new' : ''); tg.innerHTML = l ? (S.takes[l.id] ? (warnOf(l) === 'lowfps' ? '⚠ 녹화됨 (화면이 끊겼어요)' : warnOf(l) ? '⚠ 녹화됨 (중간에 넘어갔나 확인)' : '✓ 녹화됨') : cv && cv.all ? '☑ 다른 묶음으로 녹화됨' : cv ? '◐ 일부만 녹화됨' : '아직 안 읽음') + '<small> · ' + esc(l.id) + '</small>' : '';
   $('progTxt').textContent = n ? `녹화 ${done} / ${n}` + (done >= n ? ' · 다 읽었어요!' : '') : '대본을 고르세요';
   $('progFill').style.width = n ? (done / n * 100).toFixed(1) + '%' : '0';
   renderKeys();
@@ -1130,7 +1136,7 @@ async function openCam() {
   S.cam.getVideoTracks()[0].onended = () => camFail({ name: 'Ended' });
   const cv = $('camvid'); cv.srcObject = S.cam; cv.play().catch(() => {});
   const vs = S.cam.getVideoTracks()[0].getSettings();
-  $('camtag').textContent = `카메라 ${vs.width}×${vs.height} ${Math.round(vs.frameRate || 0)}fps → 녹화 ${S.W}×${S.H}`;
+  S.camH = vs.height; $('camtag').textContent = `카메라 ${vs.height}p`;
 }
 function camFail(e) {
   const why = {
@@ -1424,15 +1430,17 @@ setInterval(() => {
   const db = 20 * Math.log10(Math.sqrt(sum / vadBuf.length) || 1e-9);
   S.nf = db < S.nf ? Math.max(db, -90) : S.nf + 0.01; if (db > Math.max(-50, S.nf + 15)) S.lastVoice = performance.now();
 }, 40);
+let meterTxt = '', meterAt = 0;
 function meterLoop() {
   if (analyser) {
     analyser.getFloatTimeDomainData(meterBuf);
     let pk = 0, sum = 0;
     for (const v of meterBuf) { const a = Math.abs(v); if (a > pk) pk = a; sum += v * v; }
     const db = 20 * Math.log10(Math.sqrt(sum / meterBuf.length) || 1e-9), pdb = 20 * Math.log10(pk || 1e-9);
-    const bar = $('meterbar'); bar.style.width = Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%';
+    const bar = $('meterbar'); bar.style.transform = 'scaleX(' + Math.max(0, Math.min(1, (db + 60) / 60)).toFixed(3) + ')';
     bar.style.background = pdb > -1 ? '#e53935' : db > -12 ? '#fbc02d' : '#43a047';
-    $('meterdb').textContent = (db < -90 ? '-∞' : db.toFixed(0)) + ' dB' + (pdb > -1 ? '  소리 너무 큼 — 마이크 음량을 낮추세요' : '');
+    const txt = (db < -90 ? '-∞' : db.toFixed(0)) + ' dB' + (pdb > -1 ? '  소리 너무 큼 — 마이크 음량을 낮추세요' : '');
+    if (txt !== meterTxt && performance.now() - meterAt > 100) { $('meterdb').textContent = meterTxt = txt; meterAt = performance.now(); }   // 숫자는 1초에 10번이면 충분
   }
   requestAnimationFrame(meterLoop);
 }
@@ -1556,6 +1564,7 @@ function draw() {
 }
 // 다시 듣기 창이 열려 있는 동안(녹화 중 아님)은 캠 합성·배경 영상을 쉼 — 느린 컴퓨터에서 다시 듣기 영상이 멈추던 문제(v0.10.2)
 let holdForPlay = false;
+const FR = { scr: 0, cam: 0 };   // 끊김 살피기용 셈 (startLine 위 설명)
 function loop() {
   const hold = S.state !== 'rec' && $('play').classList.contains('open');
   if (hold !== holdForPlay) {
@@ -1563,10 +1572,11 @@ function loop() {
     if (hold) { bv.pause(); cv.pause(); }
     else { if (G.bgIsVideo && G.bgReady) bv.play().catch(() => {}); if (cv.srcObject) cv.play().catch(() => {}); }
   }
+  FR.scr++;
   if (!hold) draw();
   requestAnimationFrame(loop);
 }
-setInterval(() => { if (document.hidden && S.state === 'rec') draw(); }, 33);
+setInterval(() => { if (document.hidden && S.state === 'rec') { FR.scr++; draw(); } }, 33);
 
 async function loadBg(file) {
   G.bgReady = false;
@@ -1804,6 +1814,57 @@ function mkRec(stream) {
   const chunks = []; rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.start(1000); return { rec, chunks };
 }
+// ---- 끊김 살피기: 1초에 그림이 몇 장 들어갔나 (정상 30장) ----
+// scr: 화면을 그린 횟수, cam: 웹캠이 준 새 그림. 저장된 장수는 만들어진 mp4 를 읽어서 센다
+function camTick() { FR.cam++; $('camvid').requestVideoFrameCallback(camTick); }
+if ('requestVideoFrameCallback' in HTMLVideoElement.prototype) $('camvid').requestVideoFrameCallback(camTick); else FR.cam = null;
+let frLast = null;
+setInterval(() => {   // 캠 화면 위 글씨에 실제 장수를 보여 줌
+  const now = performance.now(), el = $('camtag'), live = S.cam && !S.voiceOnly && FR.cam != null && !document.hidden && !holdForPlay;
+  if (live && frLast) {
+    const f = Math.round((FR.cam - frLast.cam) * 1000 / (now - frLast.t));
+    el.textContent = f < 23 ? `⚠ 끊겨요 초당 ${f}장` : `초당 ${f}장 · ${S.camH}p`; el.classList.toggle('slow', f < 23);
+  } else el.classList.remove('slow');
+  frLast = live ? { cam: FR.cam, t: now } : null;
+}, 2000);
+function mp4Fps(buf) {   // 조각 mp4 의 영상 장수 ÷ 길이. 못 읽으면 null
+  const d = new DataView(buf); let vid = 0, ts = 0, n = 0, dur = 0, tid = 0, def = 0;
+  const walk = (a, z, ctx) => {
+    while (a + 8 <= z) {
+      let len = d.getUint32(a), h = 8; const k = String.fromCharCode(d.getUint8(a + 4), d.getUint8(a + 5), d.getUint8(a + 6), d.getUint8(a + 7));
+      if (len === 1) { len = Number(d.getBigUint64(a + 8)); h = 16; } else if (!len) len = z - a;
+      if (len < h || a + len > z) return;
+      const b = a + h, v = d.getUint8(b);
+      if (k === 'trak') { const c = {}; walk(b, a + len, c); if (c.vide) { vid = c.id; ts = c.ts; } }
+      else if (['moov', 'mdia', 'moof', 'traf'].includes(k)) walk(b, a + len, ctx);
+      else if (k === 'tkhd') ctx.id = d.getUint32(b + (v ? 20 : 12));
+      else if (k === 'mdhd') ctx.ts = d.getUint32(b + (v ? 20 : 12));
+      else if (k === 'hdlr') ctx.vide = d.getUint32(b + 8) === 0x76696465;
+      else if (k === 'tfhd') { const f = d.getUint32(b) & 0xffffff; tid = d.getUint32(b + 4); let o = b + 8; if (f & 1) o += 8; if (f & 2) o += 4; def = f & 8 ? d.getUint32(o) : 0; }
+      else if (k === 'trun' && tid === vid) {
+        const f = d.getUint32(b) & 0xffffff, m = d.getUint32(b + 4), step = [0x100, 0x200, 0x400, 0x800].reduce((x, y) => x + (f & y ? 4 : 0), 0);
+        let o = b + 8; if (f & 1) o += 4; if (f & 4) o += 4;
+        for (let i = 0; i < m; i++, o += step) { dur += f & 0x100 ? d.getUint32(o) : def; n++; }
+      }
+      a += len;
+    }
+  };
+  try { walk(0, buf.byteLength, {}); } catch (e) { return null; }
+  return n > 5 && dur && ts ? n / (dur / ts) : null;
+}
+async function checkFps(c, blob) {   // 줄 하나의 장수를 재고, 모자라면 이유까지
+  if (S.voiceOnly || !c.fr || c.sec < 1.2) return null;
+  const sec = (c.fr.t1 - c.fr.t0) / 1000, o = { cam: c.fr.cam1 == null ? null : +((c.fr.cam1 - c.fr.cam0) / sec).toFixed(1), scr: +((c.fr.scr1 - c.fr.scr0) / sec).toFixed(1) };
+  const f = S.ext === 'mp4' ? mp4Fps(await blob.arrayBuffer()) : null; o.save = f && +f.toFixed(1);
+  // 화면 그리기가 밀리면(보통 초당 60번) 캠 셈도 같이 줄어드니 그것부터 본다
+  const lows = [o.scr < 27 && o.scr, o.cam != null && o.cam < 23 && o.cam, o.save && o.save < 25 && o.save].filter(Boolean);
+  if (lows.length) { o.low = Math.min(...lows); o.why = o.scr < 50 ? 'scr' : o.cam != null && o.cam < 23 ? 'cam' : 'save'; }
+  return o;
+}
+const FPS_WHY = {
+  cam: '웹캠이 화면을 적게 보냈어요. OBS처럼 웹캠을 같이 쓰는 프로그램을 끄고, 방을 밝게 해 보세요',
+  scr: '컴퓨터가 화면을 그리다 밀렸어요. 게임·영상 편집 같은 무거운 프로그램을 꺼 보세요',
+  save: '영상 저장이 밀렸어요. 다른 녹화·영상 만들기·큰 다운로드를 멈춰 보세요' };
 function startLine(i, now) {
   if (needRoot()) return;
   if (!S.cam && !S.voiceOnly) return toast('카메라가 아직 안 열렸어요. 캠 없이 하려면 「🎙 캠 없이 목소리만 녹음」을 켜세요', true);
@@ -1815,7 +1876,7 @@ function startLine(i, now) {
   if (line.scene && line.scene !== S.scene && !applyScene(line.scene)) toast(`장면 '${line.scene}'이 없어서 지금 장면으로 찍어요`, true);
   const main = mkRec(outStream());
   const raw = $('saveRaw').checked && S.cam ? mkRec(new MediaStream([...S.cam.getVideoTracks(), ...(S.audioOut ? S.audioOut.stream.getAudioTracks() : [])])) : null;
-  const cur = { main, raw, line, t0: performance.now(), discard: false, scene: S.scene, done: 0 };
+  const cur = { main, raw, line, t0: performance.now(), discard: false, scene: S.scene, done: 0, fr: { t0: performance.now(), cam0: FR.cam, scr0: FR.scr } };
   const fin = () => { if (++cur.done === (raw ? 2 : 1) && !cur.discard) saveTake(cur); };
   main.rec.onstop = fin; if (raw) raw.rec.onstop = fin;
   S.cur = cur; S.state = 'rec';
@@ -1850,6 +1911,7 @@ function cancelCountdown() {
 function endCurrent(save) {
   const c = S.cur; if (!c) return;
   S.cur = null; c.sec = (performance.now() - c.t0) / 1000;
+  Object.assign(c.fr, { t1: performance.now(), cam1: FR.cam, scr1: FR.scr });
   const stop = () => { c.main.rec.stop(); if (c.raw) c.raw.rec.stop(); };
   if (!save) { c.discard = true; stop(); return; }
   c.prevTake = S.takes[c.line.id];
@@ -1878,14 +1940,18 @@ async function saveTake(c) {
   const dir = '녹화/' + S.ep + '/', base = `${safe(c.line.id)}_t${c.take}`;
   const type = S.mime || 'video/webm';
   try {
-    await FS.write(dir + base + '.' + S.ext, new Blob(c.main.chunks, { type }));
+    const blob = new Blob(c.main.chunks, { type });
+    await FS.write(dir + base + '.' + S.ext, blob);
+    const fps = await checkFps(c, blob).catch(() => null);
+    if (fps && fps.why && !c.warn) { c.warn = 'lowfps'; S.warn[c.line.id + '_t' + c.take] = 'lowfps'; }
     if (c.raw) await FS.write(dir + base + '_원본.' + S.ext, new Blob(c.raw.chunks, { type }));
-    FS.append(dir + '녹화기록.jsonl', JSON.stringify({ id: c.line.id, take: c.take, file: base + '.' + S.ext, sec: +c.sec.toFixed(2), scene: c.scene, text: c.line.clean, raw: c.line.text, sec_name: c.line.sec || '', group: S.group || 'line', s0: c.line.s0, s1: c.line.s1, warn: c.warn || undefined, time: new Date().toLocaleString('sv-SE') }) + '\n');
+    FS.append(dir + '녹화기록.jsonl', JSON.stringify({ id: c.line.id, take: c.take, file: base + '.' + S.ext, sec: +c.sec.toFixed(2), scene: c.scene, text: c.line.clean, raw: c.line.text, sec_name: c.line.sec || '', group: S.group || 'line', s0: c.line.s0, s1: c.line.s1, warn: c.warn || undefined, fps: fps || undefined, time: new Date().toLocaleString('sv-SE') }) + '\n');
     S.rng[c.line.id + '_t' + c.take] = { s0: c.line.s0, s1: c.line.s1, group: S.group, n: ++S.rngN, text: c.line.clean };
     retireOld(S.ep, c.line.id, c.take, c.line);
     S.recent[c.line.id + '_t' + c.take] = new Blob(c.main.chunks, { type });
     const ks = Object.keys(S.recent); if (ks.length > 8) delete S.recent[ks[0]];
-    if (c.warn) toast(`⚠ ${c.line.id} 저장했지만 말하는 중에 넘어간 것 같아요 — 실수면 ← 를 눌러 그 줄을 다시 읽으세요`, true);
+    if (c.warn === 'lowfps') toast(`⚠ ${c.line.id} 화면이 끊겼어요 (초당 ${Math.round(fps.low)}장, 정상은 30장) — ${FPS_WHY[fps.why]}`, true);
+    else if (c.warn) toast(`⚠ ${c.line.id} 저장했지만 말하는 중에 넘어간 것 같아요 — 실수면 ← 를 눌러 그 줄을 다시 읽으세요`, true);
     else toast(`${c.line.id} 저장 (${ordOf(c.line.id, c.take)}번째, ${c.sec.toFixed(1)}초)`);
     if (Object.keys(S.cover).length) { await buildCover(); }   // 다른 묶음 녹화와 겹치는 표시 다시 계산
   } catch (e) {
@@ -1960,6 +2026,7 @@ const cntOf = id => Math.max(1, (S.cnt[id] || []).length);
 const ordOf = (id, take) => { const a = S.cnt[id] || [], i = a.indexOf(take); return i < 0 ? a.length + 1 : i + 1; };
 function markOf(l) { if (S.takes[l.id]) return (warnOf(l) ? '⚠' : '✔') + cntOf(l.id); const c = S.cover[l.id]; return c ? (c.all ? '☑' : '◐') : '·'; }
 function coverTip(l) {
+  if (warnOf(l) === 'lowfps') return '화면이 끊겨서 녹화된 줄이에요 — 눌러서 다시 들어 보세요. 거슬리면 그 줄만 다시 녹화하면 돼요';
   if (warnOf(l)) return '말하는 중에 넘어간 것 같아요 — 눌러서 다시 들어 보세요. 괜찮으면 그대로 두셔도 돼요';
   const c = !S.takes[l.id] && S.cover[l.id]; if (!c) return '';
   const g = [...new Set(c.takes.map(t => GROUP_NAMES[t.group] || t.group))].join('·');
