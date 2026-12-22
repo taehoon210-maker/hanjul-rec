@@ -289,11 +289,13 @@ async function mkPickDest() {
   if (MK.busy) return;
   if (!window.showDirectoryPicker) return toast('이 브라우저는 폴더를 고를 수 없어요', true);
   try {
-    const h = await window.showDirectoryPicker({ id: 'hanjul-out', mode: 'readwrite', startIn: 'videos' });
-    MK.out = h; idb.set('outDir', h); mkShowDest(); toast('다음부터 「' + h.name + '」 폴더에 저장해요');
+    const h = WIN ? await WIN.pick('out') : await window.showDirectoryPicker({ id: 'hanjul-out', mode: 'readwrite', startIn: 'videos' });
+    MK.out = h; if (!WIN) idb.set('outDir', h); mkShowDest(); toast('다음부터 「' + h.name + '」 폴더에 저장해요');
   } catch (e) { if (e.name !== 'AbortError') toast('폴더를 고를 수 없어요 (' + e.name + '): ' + e.message, true); }
 }
-function mkResetDest() { if (MK.busy) return; MK.out = null; idb.set('outDir', null); mkShowDest(); toast('작업 폴더의 완성 폴더에 저장해요'); }
+function mkForget() { MK.out = null; if (WIN) WIN.forget('out'); else idb.set('outDir', null); }
+function mkOpenDir() { if (MK.last) WIN.open(MK.last.out || FS.root, MK.last.out ? '' : '완성', MK.last.name).catch(e => toast(e.message, true)); }
+function mkResetDest() { if (MK.busy) return; mkForget(); mkShowDest(); toast('작업 폴더의 완성 폴더에 저장해요'); }
 function mkVidClear() { const v = $('mkVid'); if (!v) return; v.pause(); if (v.src.startsWith('blob:')) URL.revokeObjectURL(v.src); v.removeAttribute('src'); v.load(); v.classList.remove('on'); $('mkView').textContent = '▶ 바로 보기'; }
 async function mkViewLast() {
   if (!MK.last) return;
@@ -525,7 +527,7 @@ async function makeVideo() {
       줄: clips.map(c => ({ id: c.L.id, 테이크: c.take, 파일: c.name, 쓴구간: c.pieces.map(p => p.map(x => +x.toFixed(2))), 지운잡음: c.an.clicks.map(p => p.map(x => +x.toFixed(2))) })) }, null, 1));
     mkProg(1, `다 됐어요 → ${outLabel}${outName}  (${Math.floor(total / 60)}분 ${Math.round(total % 60)}초)`);
     mkLog('완성: ' + (outH ? '고른 폴더 ' : '작업 폴더의 ') + outLabel + outName + (o.srt ? ' + 자막 .srt' : ''));
-    MK.last = { dir: outDir, name: outName };
+    MK.last = { dir: outDir, name: outName, out: outH };
     $('mkDoneTxt').innerHTML = '✅ 저장된 곳: <b>' + (outH ? '📁 ' + outH.name : '📁 ' + (FS.root.name || '작업 폴더') + ' › 완성') + ' › ' + outName.replace(/</g, '&lt;') + '</b>';
     $('mkDone').classList.add('on');
     toast('영상 다 만들었어요: ' + outLabel + outName);
@@ -550,5 +552,5 @@ function openMake() {
   ['mkGap', 'mkSecGap', 'mkPauseMax'].forEach(id => $(id + 'v').textContent = (+$(id).value).toFixed(2) + '초');
   if (!MK.busy) { mkProg(0, ''); $('mkLog').textContent = ''; mkVidClear(); $('mkDone').classList.remove('on'); }
   mkShowDest(); openModal('make');
-  if (!OPFS) idb.get('outDir').then(h => { if (!MK.busy) { MK.out = h || null; mkShowDest(); } });
+  if (!OPFS) (WIN ? WIN.saved('out') : idb.get('outDir')).then(h => { if (!MK.busy) { MK.out = h || null; mkShowDest(); } });
 }
